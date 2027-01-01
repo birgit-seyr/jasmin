@@ -130,7 +130,7 @@ describe("useSharedSubscriptionColumns size column width", () => {
     expect(
       widthOf({
         subscriptions: [
-          aboRecord({ share_type_variation_string: "Saisonales Gemüse und Obst - M" }),
+          aboRecord({ share_type_variation_string: "Saisonales Gemüse und Obst M" }),
         ],
         shareTypeVariations: [
           { label: "Saisonales Gemüse und Obst M", size_name: "", capacity: 120 },
@@ -140,7 +140,7 @@ describe("useSharedSubscriptionColumns size column width", () => {
   });
 
   it("grows with the longest size name of a row or an offered size", () => {
-    const named = "Gemüse - mittelmittelmittel";
+    const named = "Gemüse mittelmittelmittel";
     const shown = widthOf({
       subscriptions: [aboRecord({ share_type_variation_string: named })],
     });
@@ -155,7 +155,7 @@ describe("useSharedSubscriptionColumns size column width", () => {
   });
 
   it("stops growing where a very long name would leave the table no room", () => {
-    const named = "Saisonales Gemüse und Obst - Kleiner Anteil ohne Kartoffeln";
+    const named = "Saisonales Gemüse und Obst Kleiner Anteil ohne Kartoffeln";
 
     expect(
       widthOf({ subscriptions: [aboRecord({ share_type_variation_string: named })] }),

@@ -315,6 +315,7 @@ class TestVariationCapacity:
 
         assert hidden.isdisjoint(for_anonymous)
         assert hidden <= set(for_office)
+        assert "has_deliveries" not in for_anonymous
         # What the registration wizard shows and prices a size by stays.
         assert {"id", "size", "share_type", "active_price_per_delivery"} <= set(
             for_anonymous

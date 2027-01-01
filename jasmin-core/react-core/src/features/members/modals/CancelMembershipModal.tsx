@@ -133,7 +133,7 @@ export const CancelMembershipModal: FC<CancelMembershipModalProps> = ({
       } else if (!self && code === "member.subscription_under_notice") {
         // The server's message names the date; the office can force instead.
         notify.error(
-          `${getErrorMessage(err)} ${t("members.cancel_membership_notice_force_hint")}`,
+          `${getErrorMessage(err, t("members.cancel_membership_error"))} ${t("members.cancel_membership_notice_force_hint")}`,
         );
       } else {
         notify.error(

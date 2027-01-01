@@ -11,7 +11,7 @@
  */
 import React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import dayjs from "dayjs";
 
@@ -28,6 +28,11 @@ vi.mock("react-i18next", () => ({
 const modalState = vi.hoisted(() => ({
   tableProps: null as Record<string, unknown> | null,
   rows: [] as Record<string, unknown>[],
+  isLoading: false,
+  isError: false,
+  // Failed without ever having loaded rows.
+  isLoadingError: false,
+  refetch: vi.fn(),
   minShares: undefined as number | undefined,
   maxShares: undefined as number | undefined,
 }));
@@ -46,8 +51,15 @@ vi.mock("@shared/api/generated/commissioning/commissioning", () => ({
     isPending: false,
   }),
   useCommissioningCoopSharesList: () => ({
-    data: modalState.rows,
-    isFetching: false,
+    data:
+      modalState.isLoading || modalState.isLoadingError
+        ? undefined
+        : modalState.rows,
+    isFetching: modalState.isLoading,
+    isLoading: modalState.isLoading,
+    isError: modalState.isError,
+    isLoadingError: modalState.isLoadingError,
+    refetch: modalState.refetch,
   }),
   useCommissioningCoopSharesReverseTransferCreate: () => ({
     mutate: vi.fn(),
@@ -81,6 +93,10 @@ vi.mock("@shared/ui", () => ({
   ExplainerText: ({ children }: { children?: React.ReactNode }) => (
     <div>{children}</div>
   ),
+  LoadFailedAlert: ({ onRetry }: { onRetry: () => void }) => (
+    <button data-testid="load-failed" onClick={onRetry} />
+  ),
+  LoadingState: () => <div data-testid="loading" />,
   ToolTipIcon: () => null,
 }));
 
@@ -160,8 +176,83 @@ function paidAtColumn(): ColumnConfig {
 beforeEach(() => {
   modalState.tableProps = null;
   modalState.rows = [];
+  modalState.isLoading = false;
+  modalState.isError = false;
+  modalState.isLoadingError = false;
+  modalState.refetch.mockReset();
   modalState.minShares = undefined;
   modalState.maxShares = undefined;
+});
+
+describe("CoopSharesModal loading", () => {
+  const rangeLabel = () => screen.queryByText(/members\.shares_range_label/);
+  const transferButton = () =>
+    screen.queryByRole("button", { name: /members\.transfer_coop_shares/ });
+
+  beforeEach(() => {
+    modalState.minShares = 3;
+  });
+
+  it("shows the total and the table once the shares are loaded", () => {
+    modalState.rows = [
+      { key: "share-1", id: "share-1", amount_of_coop_shares: 4 },
+    ];
+    renderModal();
+
+    expect(rangeLabel()).toHaveTextContent("members.shares_current_total: 4");
+    expect(transferButton()).toBeInTheDocument();
+    expect(screen.getByTestId("editable-table")).toBeInTheDocument();
+    expect(modalState.tableProps?.loadError).toBe(false);
+    expect(screen.queryByTestId("load-failed")).not.toBeInTheDocument();
+  });
+
+  it("gives no total while the shares are on their way", () => {
+    modalState.isLoading = true;
+    renderModal();
+
+    expect(screen.getByTestId("loading")).toBeInTheDocument();
+    expect(rangeLabel()).not.toBeInTheDocument();
+    expect(transferButton()).not.toBeInTheDocument();
+    expect(screen.queryByTestId("editable-table")).not.toBeInTheDocument();
+  });
+
+  it("offers only a retry when the shares can't be loaded", () => {
+    modalState.isError = true;
+    modalState.isLoadingError = true;
+    renderModal();
+
+    expect(rangeLabel()).not.toBeInTheDocument();
+    expect(transferButton()).not.toBeInTheDocument();
+    expect(screen.queryByTestId("editable-table")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId("load-failed"));
+    expect(modalState.refetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("still says that a member has left when their shares can't be loaded", () => {
+    modalState.isError = true;
+    modalState.isLoadingError = true;
+    renderModal({ memberCancelledEffectiveAt: "2025-12-31" });
+
+    expect(screen.getByText("members.member_cancelled_title")).toBeInTheDocument();
+    expect(screen.getByTestId("load-failed")).toBeInTheDocument();
+  });
+
+  it("keeps the loaded shares when loading them again fails, and tells the table", () => {
+    modalState.rows = [
+      { key: "share-1", id: "share-1", amount_of_coop_shares: 4 },
+    ];
+    modalState.isError = true;
+    renderModal();
+
+    expect(rangeLabel()).toBeInTheDocument();
+    expect(modalState.tableProps).toMatchObject({
+      initialData: modalState.rows,
+      loadError: true,
+    });
+    (modalState.tableProps?.onRetry as () => void)();
+    expect(modalState.refetch).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("CoopSharesModal paid_at", () => {

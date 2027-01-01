@@ -256,7 +256,6 @@ class CoopShareViewSet(RolePermissionsMixin, viewsets.ModelViewSet):
                         MemberService().confirm_and_notify(
                             member,
                             admin_user=auth_user(request),
-                            request=request,
                             confirmed_at=confirmed_at,
                             notify=not onboarding,
                             allow_cancelled=onboarding,

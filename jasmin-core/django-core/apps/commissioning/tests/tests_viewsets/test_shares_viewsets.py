@@ -8,6 +8,8 @@ from unittest import mock
 
 import pytest
 import time_machine
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APIClient
@@ -42,6 +44,7 @@ from apps.commissioning.tests.factories import (
     ShareTypeVariationGrossPriceFactory,
     SubscriptionFactory,
 )
+from apps.commissioning.tests.factories.settings import use_on_off_sizes
 from apps.commissioning.viewsets.share_delivery_viewsets import (
     ShareDeliveryOverviewViewSet,
     ShareDeliveryViewSet,
@@ -785,6 +788,174 @@ class TestShareTypeVariationViewSet:
         assert resp.status_code == status.HTTP_200_OK
         ids = {row["id"] for row in resp.data}
         assert {str(bulk.id), str(boxed.id)}.issubset(ids)
+
+
+@pytest.mark.django_db
+class TestShareTypeVariationOptinLock:
+    """Whether a size is on-off is fixed once it has deliveries."""
+
+    URL = reverse("share_type_variation-list")
+
+    @pytest.fixture(autouse=True)
+    def _farm_uses_on_off_sizes(self, tenant):
+        use_on_off_sizes(tenant)
+
+    @staticmethod
+    def _size_with_delivery(
+        *,
+        requires_optin=False,
+        delivery_week=14,
+        subscribed_until=datetime.date(2027, 1, 3),
+    ):
+        """A size with one delivery, last week's unless told otherwise."""
+        size = ShareTypeVariationFactory(size="M", requires_optin=requires_optin)
+        day = SharesDeliveryDayFactory()
+        station_day = DeliveryStationDayFactory(delivery_day=day)
+        ShareDeliveryFactory(
+            share=ShareFactory(
+                share_type_variation=size,
+                delivery_day=day,
+                delivery_week=delivery_week,
+            ),
+            subscription=SubscriptionFactory(
+                share_type_variation=size,
+                default_delivery_station_day=station_day,
+                valid_until=subscribed_until,
+            ),
+            delivery_station_day=station_day,
+        )
+        return size
+
+    @staticmethod
+    def _patch(api_client, size, payload):
+        return api_client.patch(
+            reverse("share_type_variation-detail", kwargs={"pk": size.pk}),
+            payload,
+            format="json",
+        )
+
+    @pytest.mark.parametrize("delivery_week", [14, 30])
+    @pytest.mark.parametrize("requires_optin", [False, True])
+    def test_a_size_with_a_past_or_future_delivery_refuses_the_switch(
+        self, api_client, requires_optin, delivery_week
+    ):
+        size = self._size_with_delivery(
+            requires_optin=requires_optin, delivery_week=delivery_week
+        )
+
+        resp = self._patch(api_client, size, {"requires_optin": not requires_optin})
+
+        assert resp.status_code == status.HTTP_409_CONFLICT
+        assert resp.data["code"] == "share_type_variation.optin_locked"
+        assert resp.data["field"] == "requires_optin"
+        size.refresh_from_db()
+        assert size.requires_optin is requires_optin
+
+    @pytest.mark.parametrize("requires_optin", [False, True])
+    def test_a_size_without_deliveries_switches(self, api_client, requires_optin):
+        """An unconfirmed subscription has none yet, and another size's
+        deliveries don't count."""
+        delivered = self._size_with_delivery()
+        size = ShareTypeVariationFactory(
+            share_type=delivered.share_type, size="S", requires_optin=requires_optin
+        )
+        SubscriptionFactory(
+            share_type_variation=size, default_delivery_station_day=None
+        )
+
+        resp = self._patch(api_client, size, {"requires_optin": not requires_optin})
+
+        assert resp.status_code == status.HTTP_200_OK, resp.content
+        size.refresh_from_db()
+        assert size.requires_optin is not requires_optin
+
+    @pytest.mark.parametrize(
+        "payload",
+        [
+            pytest.param({"requires_optin": True, "sort_order": 7}, id="whole_row"),
+            pytest.param({"description": "<p>A box</p>"}, id="description"),
+            pytest.param({"valid_until": "2026-06-28"}, id="end"),
+        ],
+    )
+    def test_a_size_with_deliveries_takes_every_other_change(self, api_client, payload):
+        size = self._size_with_delivery(
+            requires_optin=True, subscribed_until=datetime.date(2026, 6, 28)
+        )
+
+        resp = self._patch(api_client, size, payload)
+
+        assert resp.status_code == status.HTTP_200_OK, resp.content
+        for field, value in payload.items():
+            assert resp.data[field] == value
+        size.refresh_from_db()
+        assert size.requires_optin is True
+
+    @pytest.mark.parametrize("requires_optin", [False, True])
+    def test_a_new_row_of_the_size_takes_the_other_rule(
+        self, api_client, requires_optin
+    ):
+        size = self._size_with_delivery(
+            requires_optin=requires_optin,
+            subscribed_until=datetime.date(2026, 6, 28),
+        )
+
+        resp = api_client.post(
+            self.URL,
+            {
+                "share_type": size.share_type_id,
+                "size": "M",
+                "variation_type": "physical",
+                "valid_from": "2026-06-29",
+                "requires_optin": not requires_optin,
+            },
+            format="json",
+        )
+
+        assert resp.status_code == status.HTTP_201_CREATED, resp.content
+        assert resp.data["requires_optin"] is not requires_optin
+        assert resp.data["has_deliveries"] is False
+        size.refresh_from_db()
+        assert size.requires_optin is requires_optin
+        assert size.valid_until == datetime.date(2026, 6, 28)
+
+    def test_has_deliveries_names_the_sizes_with_one(self, api_client):
+        delivered = self._size_with_delivery()
+        unused = ShareTypeVariationFactory(share_type=delivered.share_type, size="S")
+
+        rows = api_client.get(self.URL, {"share_type": delivered.share_type_id}).data
+        updated = self._patch(api_client, delivered, {"sort_order": 7}).data
+
+        has_deliveries = {row["id"]: row["has_deliveries"] for row in rows}
+        assert has_deliveries[delivered.pk] is True
+        assert has_deliveries[unused.pk] is False
+        assert updated["has_deliveries"] is True
+
+    def test_the_switch_locks_the_size_before_it_looks_for_deliveries(self, api_client):
+        """Confirming a subscription locks the same row before it creates the
+        deliveries, so neither misses the other."""
+        size = self._size_with_delivery()
+
+        def statements(payload):
+            with CaptureQueriesContext(connection) as queries:
+                self._patch(api_client, size, payload)
+            return [query["sql"] for query in queries.captured_queries]
+
+        def size_locks(sqls):
+            return [
+                position
+                for position, sql in enumerate(sqls)
+                if "FOR NO KEY UPDATE" in sql
+                and 'FROM "commissioning_sharetypevariation"' in sql
+            ]
+
+        switched = statements({"requires_optin": True})
+        locks = size_locks(switched)
+        assert len(locks) == 1
+        assert any(
+            'FROM "commissioning_sharedelivery"' in sql
+            for sql in switched[locks[0] + 1 :]
+        )
+        assert size_locks(statements({"requires_optin": False})) == []
 
 
 # ---------------------------------------------------------------------------

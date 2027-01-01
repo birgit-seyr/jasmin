@@ -1,4 +1,13 @@
-import { Alert, DatePicker, Form, Input, Modal, Space, Typography } from "antd";
+import {
+  Alert,
+  Checkbox,
+  DatePicker,
+  Form,
+  Input,
+  Modal,
+  Space,
+  Typography,
+} from "antd";
 import dayjs from "dayjs";
 import type { Dayjs } from "dayjs";
 import { useDateFormat, useVariationLabel } from "@hooks/index";
@@ -20,9 +29,40 @@ interface CancelSubscriptionModalProps {
   open: boolean;
   onClose: () => void;
   subscription: SubscriptionRecord | null;
+  /** The term that continues ``subscription``, confirmed or not. */
+  renewal: SubscriptionRecord | null;
   /** Fires after the API call succeeds so the parent can refetch /
    *  refresh the row. The modal closes itself on success. */
   onCancelled: () => void;
+}
+
+interface ConfirmedRenewalChoiceProps {
+  renewal: SubscriptionRecord;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+}
+
+function ConfirmedRenewalChoice({
+  renewal,
+  checked,
+  onChange,
+}: ConfirmedRenewalChoiceProps) {
+  const { t } = useTranslation();
+  const { formatDate } = useDateFormat();
+  return (
+    <Form.Item>
+      <Checkbox checked={checked} onChange={(e) => onChange(e.target.checked)}>
+        {t("members.cancel_abo_renewal_confirmed", {
+          number: renewal.renewal_display_id,
+          start: formatDate(renewal.valid_from),
+          end: formatDate(renewal.valid_until),
+        })}
+      </Checkbox>
+      <Text type="secondary" className="d-block text-12">
+        {t("members.cancel_abo_renewal_confirmed_hint")}
+      </Text>
+    </Form.Item>
+  );
 }
 
 /**
@@ -39,6 +79,8 @@ interface CancelSubscriptionModalProps {
  *     (ISSUED/PAID/FAILED/WAIVED preserved — already-billed money stays
  *     billed)
  *   * fires ``recompute_shares`` for the affected weeks
+ *   * deletes an unconfirmed renewal; a confirmed one is withdrawn only with
+ *     ``cancel_renewal``, which the checkbox decides
  *
  * Bypassing this via inline-edit would skip every one of those — see
  * the server-side lockdown in ``SubscriptionSerializer.Meta.read_only_fields``
@@ -48,6 +90,7 @@ export const CancelSubscriptionModal: FC<CancelSubscriptionModalProps> = ({
   open,
   onClose,
   subscription,
+  renewal,
   onCancelled,
 }) => {
   const { t } = useTranslation();
@@ -55,6 +98,7 @@ export const CancelSubscriptionModal: FC<CancelSubscriptionModalProps> = ({
   const variationLabel = useVariationLabel();
   const [effectiveAt, setEffectiveAt] = useState<Dayjs | null>(null);
   const [reason, setReason] = useState("");
+  const [cancelRenewal, setCancelRenewal] = useState(true);
   const [loading, setLoading] = useState(false);
 
   // ``next Sunday on or after today`` — the earliest the cancellation
@@ -64,7 +108,7 @@ export const CancelSubscriptionModal: FC<CancelSubscriptionModalProps> = ({
   const nextSunday = getNextSunday();
 
   // Reset state every time the modal opens for a different row, so
-  // the previous row's reason / date never leaks across.
+  // the previous row's reason / date / renewal choice never leaks across.
   //
   // The date deliberately starts empty — making the user pick a date
   // is a small friction that prevents accidental cancellations from
@@ -78,6 +122,7 @@ export const CancelSubscriptionModal: FC<CancelSubscriptionModalProps> = ({
     if (open) {
       setEffectiveAt(null);
       setReason("");
+      setCancelRenewal(true);
     }
   }
 
@@ -126,6 +171,7 @@ export const CancelSubscriptionModal: FC<CancelSubscriptionModalProps> = ({
       await commissioningAbosCancelCreate(String(subscription.id), {
         effective_at: toApiDate(effectiveAt)!,
         reason: reason.trim() || undefined,
+        cancel_renewal: renewal ? cancelRenewal : undefined,
       });
       notify.success(
         t("members.cancel_abo_success"),
@@ -241,6 +287,13 @@ export const CancelSubscriptionModal: FC<CancelSubscriptionModalProps> = ({
               />
             )}
           </Form.Item>
+          {renewal?.admin_confirmed && (
+            <ConfirmedRenewalChoice
+              renewal={renewal}
+              checked={cancelRenewal}
+              onChange={setCancelRenewal}
+            />
+          )}
           <Form.Item
             label={t("members.cancel_abo_reason_label")}
           >

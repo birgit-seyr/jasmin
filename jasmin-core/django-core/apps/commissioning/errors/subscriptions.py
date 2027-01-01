@@ -581,6 +581,21 @@ class SubscriptionTermAlreadyRenewed(ConflictError):
         )
 
 
+class SubscriptionPredecessorCancelled(ConflictError):
+    """Confirm of a renewal whose previous term is cancelled: it would deliver
+    and bill on after the member gave notice. The office deletes the renewal,
+    or enters a new subscription if the member is to continue."""
+
+    code = "subscription.predecessor_cancelled"
+
+    def __init__(self, *, predecessor: str) -> None:
+        super().__init__(
+            f"Subscription {predecessor} is cancelled, so its renewal can't be "
+            "confirmed. Delete the renewal, or create a new subscription.",
+            details={"predecessor": predecessor},
+        )
+
+
 class SubscriptionTermPredecessorAmbiguous(ConflictError):
     """Several subscriptions of the member and share type end the day before a
     new one starts, so it can't be told which one the new one continues — and

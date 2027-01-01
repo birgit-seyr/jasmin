@@ -103,10 +103,10 @@ describe("ChargesSubscriptions", () => {
 
   it("shows a size without a name in the reader's language", () => {
     const [charge] = twoChargesEach(1);
-    charges.rows = [{ ...charge, subscription_label: "Vegetables - HALF" }];
+    charges.rows = [{ ...charge, subscription_label: "Vegetables HALF" }];
     renderPage();
 
-    expect(screen.getByText("Vegetables - commissioning.HALF")).toBeInTheDocument();
+    expect(screen.getByText("Vegetables commissioning.HALF")).toBeInTheDocument();
   });
 
   it("lines each member's subtotal row up with the charge rows", () => {

@@ -277,7 +277,7 @@ class ChargeScheduleSerializer(serializers.ModelSerializer):
     def get_subscription_label(self, obj: ChargeSchedule) -> str:
         """Share type and size; a size without a name comes as its code."""
         variation = obj.subscription.share_type_variation
-        return f"{variation.share_type} - {variation.size_label}"
+        return f"{variation.share_type} {variation.size_label}"
 
 
 class ChargeScheduleMonthlyIncomeSerializer(serializers.Serializer):

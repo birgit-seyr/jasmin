@@ -59,6 +59,8 @@ class TestConfirmAndNotifyAtomicity:
         # AND the email fired exactly once with the expected slug.
         send_mock.assert_called_once()
         assert send_mock.call_args.kwargs["slug"] == "accounts.application_approved"
+        # The farm's name comes from the connection's tenant.
+        assert send_mock.call_args.kwargs["context"]["tenant_name"] == tenant.name
 
     def test_email_does_not_fire_when_outer_transaction_rolls_back(self, tenant):
         """If the caller wraps the service call in its own atomic block

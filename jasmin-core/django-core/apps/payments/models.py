@@ -435,7 +435,7 @@ class BillingRun(JasminModel):
     )
     charge_count = models.PositiveIntegerField(default=0)
 
-    # SEPA message identifier. Stable across re-exports of the same run.
+    # SEPA message identifier.
     msg_id = models.CharField(max_length=35, blank=True, default="")
 
     notes = models.TextField(blank=True, default="")

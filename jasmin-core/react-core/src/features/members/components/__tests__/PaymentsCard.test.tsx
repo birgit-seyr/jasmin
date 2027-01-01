@@ -117,7 +117,7 @@ describe("PaymentsCard", () => {
           id: "1",
           due_date: "2099-02-01",
           expected_amount: "45.00",
-          subscription_label: "HarvestShare - HALF",
+          subscription_label: "HarvestShare HALF",
           status: "PLANNED",
         },
         {
@@ -144,7 +144,7 @@ describe("PaymentsCard", () => {
 
     await openPlan();
     // A size without a name shows in the reader's language.
-    expect(screen.getByText("HarvestShare - HALB")).toBeInTheDocument();
+    expect(screen.getByText("HarvestShare HALB")).toBeInTheDocument();
     // The WAIVED line is rendered (visible) with its status tag …
     expect(screen.getByText("abos.charge_status.WAIVED")).toBeInTheDocument();
     expect(screen.getByText(/100\.00/)).toBeInTheDocument();

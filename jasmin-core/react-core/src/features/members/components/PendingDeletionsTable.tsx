@@ -69,7 +69,7 @@ export default function PendingDeletionsTable({
           });
         },
         onError: (error) => {
-          notify.error(getErrorMessage(error));
+          notify.error(getErrorMessage(error, t("common.action_failed")));
         },
       },
     });

@@ -10,8 +10,9 @@ from ..services.composed_sizes import components_of, composed_sizes_holding
 from .serializers_mixin import rows_being_serialized
 
 # What the public list of share sizes leaves out for a visitor without a login:
-# how a size is packed and composed, what its articles add up to, and how long
-# its subscriptions run. The registration wizard reads none of them.
+# how a size is packed and composed, what its articles add up to, how long its
+# subscriptions run and whether it has deliveries. The registration wizard reads
+# none of them.
 SHARE_SIZE_INTERNAL_FIELDS = (
     "is_component",
     "components",
@@ -22,6 +23,7 @@ SHARE_SIZE_INTERNAL_FIELDS = (
     "active_price_sum_articles",
     "subscriptions_valid_until_max",
     "has_open_ended_subscription",
+    "has_deliveries",
     "can_be_deleted",
 )
 

@@ -38,7 +38,7 @@ from apps.commissioning.tests.factories import (
     MemberFactory,
     SubscriptionFactory,
 )
-from apps.commissioning.viewsets.members_viewsets import SubscriptionViewSet
+from apps.commissioning.viewsets.subscriptions_viewsets import SubscriptionViewSet
 from apps.payments.models import ChargeSchedule
 
 VALID_FROM = datetime.date(2026, 11, 2)

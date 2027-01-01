@@ -238,6 +238,20 @@ class PurchaseOfArticleNotPurchased(BadRequestError):
     code = "purchase.article_not_purchased"
 
 
+class DocumentedAmountDiffers(ConflictError):
+    """A harvest or purchase asked to be set as expected already has another
+    amount, entered by someone else after the page was loaded."""
+
+    code = "documentation.amount_differs"
+
+    def __init__(self, *, article: str) -> None:
+        super().__init__(
+            f"Another amount is already entered for '{article}'; nothing was "
+            "set as expected.",
+            details={"article": article},
+        )
+
+
 class DataImportInvalid(BadRequestError):
     """The uploaded CSV cannot be imported as a whole (unknown model,
     undecodable file, wrong extension, missing data row). Per-row failures
@@ -290,6 +304,14 @@ class ShareTypeShareOptionLocked(ConflictError):
     option, so the plan would move to another option's page."""
 
     code = "share_type.share_option_locked"
+
+
+class ShareTypeVariationOptinLocked(ConflictError):
+    """Whether a size is on-off can't change once it has deliveries: a delivery
+    nobody confirmed counts on an ordinary size and not on an on-off one, so
+    past ones would drop out of the bill or be added to it."""
+
+    code = "share_type_variation.optin_locked"
 
 
 class ShareTypeVariationSizeUnknown(BadRequestError):

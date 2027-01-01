@@ -635,12 +635,14 @@ def _force_end_date(
 
 def _force_end_subscription(subscription, *, effective, now, cancelled_by) -> None:
     """Lenient end for a confirmed subscription the Sunday-aligned
-    ``cancel_subscription`` can't truncate (it hasn't started yet, or the exit
-    lies in an earlier week than today). Used only by the member-exit cascade:
-    the member is leaving, so the subscription must not survive even if its
-    term can't be cleanly truncated.
+    ``cancel_subscription`` can't truncate: it hasn't started yet, the end lies
+    in an earlier week than today, or it is already under notice to a later
+    date. Used by the member-exit cascade — the member is leaving, so the
+    subscription must not survive even if its term can't be cleanly truncated —
+    and by ``additional_share_policy.end_additional_shares_past_base``, for an
+    additional share whose base share ends.
 
-    Stamps it cancelled effective ``effective`` — the date
+    Stamps it cancelled effective ``effective`` — on an exit the date
     :func:`_force_end_date` picks — and drops every ShareDelivery after it
     (mirrors the delivery-drop in ``SubscriptionService.cancel_subscription``,
     minus the date-validation guards). ``valid_until`` is deliberately left

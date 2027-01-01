@@ -161,9 +161,6 @@ class CoopShareService:
         trial member's entry date; ``notify=False`` suppresses the trial
         conversion email.
         """
-        from django.db import transaction
-        from django.utils import timezone
-
         from apps.commissioning.models import CoopShare
         from apps.commissioning.services.trial_conversion import (
             convert_trial_member_on_first_coop_share,
@@ -228,6 +225,31 @@ class CoopShareService:
         )
 
     @staticmethod
+    def _assert_total_in_window(
+        member: Member, total: Decimal, *, check_maximum: bool = True
+    ) -> None:
+        """Raise ``MemberCoopSharesOutOfRange`` if ``total`` is outside the
+        tenant's min/max window; ``check_maximum=False`` checks the minimum
+        only. No check while the tenant has no settings row. Whom the window
+        applies to and which shares count is up to the caller.
+        """
+        from apps.shared.tenants.models import TenantSettings
+
+        current_settings = TenantSettings.get_current_settings(connection.tenant)
+        if not current_settings:
+            return
+
+        minimum = current_settings.min_number_coop_shares
+        maximum = current_settings.max_number_coop_shares
+        if total < minimum or (check_maximum and total > maximum):
+            raise MemberCoopSharesOutOfRange(
+                total=total,
+                minimum=minimum,
+                maximum=maximum,
+                member_id=str(member.pk),
+            )
+
+    @staticmethod
     def assert_within_min_max(
         *,
         member: Member,
@@ -247,35 +269,10 @@ class CoopShareService:
         if not CoopShareService._bounds_apply_to(member):
             return
 
-        from apps.shared.tenants.models import TenantSettings
-
-        tenant = connection.tenant
-        current_settings = TenantSettings.get_current_settings(tenant)
-        if not current_settings:
-            return
-
-        min_coop_shares = current_settings.min_number_coop_shares
-        max_coop_shares = current_settings.max_number_coop_shares
-
         current_total = CoopShareService.member_total_shares(
             member, exclude_pk=exclude_pk
         )
-        new_total = current_total + new_amount
-
-        if new_total < min_coop_shares:
-            raise MemberCoopSharesOutOfRange(
-                total=new_total,
-                minimum=min_coop_shares,
-                maximum=max_coop_shares,
-                member_id=str(member.pk),
-            )
-        if new_total > max_coop_shares:
-            raise MemberCoopSharesOutOfRange(
-                total=new_total,
-                minimum=min_coop_shares,
-                maximum=max_coop_shares,
-                member_id=str(member.pk),
-            )
+        CoopShareService._assert_total_in_window(member, current_total + new_amount)
 
     @staticmethod
     def assert_not_below_minimum(
@@ -292,22 +289,10 @@ class CoopShareService:
         if not CoopShareService._bounds_apply_to(member):
             return
 
-        from apps.shared.tenants.models import TenantSettings
-
-        current_settings = TenantSettings.get_current_settings(connection.tenant)
-        if not current_settings:
-            return
-
         total = CoopShareService.member_total_shares(
             member, only_confirmed=only_confirmed
         )
-        if total < current_settings.min_number_coop_shares:
-            raise MemberCoopSharesOutOfRange(
-                total=total,
-                minimum=current_settings.min_number_coop_shares,
-                maximum=current_settings.max_number_coop_shares,
-                member_id=str(member.pk),
-            )
+        CoopShareService._assert_total_in_window(member, total, check_maximum=False)
 
     @staticmethod
     def assert_member_total_within_bounds(
@@ -322,6 +307,10 @@ class CoopShareService:
         cannot promote someone with the wrong equity. Trial members
         are exempt — they'll be re-checked when ``is_trial`` flips.
 
+        Doesn't ask :meth:`_bounds_apply_to`, which would exempt members this
+        has to check: one being admitted isn't confirmed yet, and one who has
+        already left is admitted before the exit is applied to their shares.
+
         ``only_confirmed=True`` (the trial→full conversion path) counts only
         admin-confirmed equity: on that path the triggering share is already
         confirmed but sibling PENDING shares are NOT swept into confirmation, so
@@ -332,36 +321,13 @@ class CoopShareService:
         Raises :class:`apps.commissioning.errors.MemberCoopSharesOutOfRange`
         on violation (HTTP 400 ``member.coop_shares_out_of_range``).
         """
-        from apps.shared.tenants.models import TenantSettings
-
         if member.is_trial:
             return
-
-        tenant = connection.tenant
-        current_settings = TenantSettings.get_current_settings(tenant)
-        if not current_settings:
-            return
-
-        min_coop_shares = current_settings.min_number_coop_shares
-        max_coop_shares = current_settings.max_number_coop_shares
 
         total = CoopShareService.member_total_shares(
             member, only_confirmed=only_confirmed
         )
-        if total < min_coop_shares:
-            raise MemberCoopSharesOutOfRange(
-                total=total,
-                minimum=min_coop_shares,
-                maximum=max_coop_shares,
-                member_id=str(member.pk),
-            )
-        if total > max_coop_shares:
-            raise MemberCoopSharesOutOfRange(
-                total=total,
-                minimum=min_coop_shares,
-                maximum=max_coop_shares,
-                member_id=str(member.pk),
-            )
+        CoopShareService._assert_total_in_window(member, total)
 
     @staticmethod
     @transaction.atomic

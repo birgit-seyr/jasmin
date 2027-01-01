@@ -135,10 +135,6 @@ BILLED_INCOME_STATUSES = (*OPEN_CHARGE_STATUSES, ChargeStatus.PAID)
             400: ErrorResponseSerializer,
         },
     ),
-    destroy=extend_schema(
-        tags=["Payments — Billing profiles"],
-        summary="Delete a billing profile (Office only)",
-    ),
 )
 class BillingProfileViewSet(
     PIIReadLoggingMixin, RolePermissionsMixin, viewsets.ModelViewSet
@@ -159,6 +155,9 @@ class BillingProfileViewSet(
     read_permission = IsOfficeOrMember
     write_permission = IsOffice
     serializer_class = BillingProfileSerializer
+    # No DELETE: it would take the mandate with its signature and first-use date,
+    # which the edits protect. A mandate no longer used is set inactive.
+    http_method_names = ["get", "post", "put", "patch", "head", "options"]
 
     _SEPA_SENSITIVE_FIELDS = (
         "iban",

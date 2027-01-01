@@ -33,7 +33,7 @@ from apps.commissioning.tests.factories import (
     ShareTypeVariationGrossPriceFactory,
     SubscriptionFactory,
 )
-from apps.commissioning.viewsets.members_viewsets import SubscriptionViewSet
+from apps.commissioning.viewsets.subscriptions_viewsets import SubscriptionViewSet
 from apps.shared.tenants.models import TenantSettings
 
 ABOS_URL = reverse("abos-list")

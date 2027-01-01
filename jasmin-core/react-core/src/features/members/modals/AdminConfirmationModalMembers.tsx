@@ -129,7 +129,7 @@ export const AdminConfirmationModalMembers: FC<
           });
         }
       },
-      onError: (err) => notify.error(getErrorMessage(err)),
+      onError: (err) => notify.error(getErrorMessage(err, t("common.action_failed"))),
     },
   });
 

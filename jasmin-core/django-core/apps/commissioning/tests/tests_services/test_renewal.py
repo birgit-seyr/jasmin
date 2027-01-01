@@ -15,22 +15,36 @@ from decimal import Decimal
 import pytest
 import time_machine
 from auditlog.models import LogEntry
+from django.db.models import F
 from django.utils import timezone
 
 from apps.commissioning.errors import (
     SubscriptionTermAlreadyRenewed,
     SubscriptionTermPredecessorAmbiguous,
 )
-from apps.commissioning.models import CapacityReservation, Member, Subscription
+from apps.commissioning.models import (
+    CapacityReservation,
+    Member,
+    ShareDelivery,
+    Subscription,
+)
+from apps.commissioning.services.member_cancellation import (
+    cancel_member_with_coop_shares,
+)
 from apps.commissioning.services.renewal import (
     create_renewal_draft,
     resolve_variation_for_term,
     run_renewals,
     term_predecessor,
 )
+from apps.commissioning.services.share_demand_service import ShareDemandService
 from apps.commissioning.services.subscription_service import SubscriptionService
+from apps.commissioning.services.variation_capacity_service import (
+    VariationCapacityService,
+)
 from apps.commissioning.tests.factories import (
     DeliveryStationDayFactory,
+    JasminUserFactory,
     MemberFactory,
     ShareTypeFactory,
     ShareTypeVariationFactory,
@@ -786,8 +800,9 @@ class TestGrossPriceOverlapExclusion:
 
 @pytest.mark.django_db
 class TestRenewalValidUntilOverride:
-    """The office bulk-renew modal can set ONE common end date for the batch;
-    omitting it keeps each predecessor's term length."""
+    """The office bulk-renew modal can set ONE common end date for the batch.
+    Omitted, the farm's end rule decides; these farms have none, so each
+    renewal keeps its predecessor's term length."""
 
     def test_create_renewal_draft_honours_override(self, tenant):
         from isoweek import Week
@@ -816,6 +831,38 @@ class TestRenewalValidUntilOverride:
         assert result["created"] == 1
         renewal = Subscription.objects.get(previous_subscription=sub)
         assert renewal.valid_until == override
+
+    @pytest.mark.parametrize(
+        "too_late_from",
+        [datetime.date(2026, 1, 5), datetime.date(2026, 1, 19)],
+        ids=["good-row-first", "good-row-last"],
+    )
+    def test_an_end_before_one_rows_new_start_fails_only_that_row(
+        self, tenant, too_late_from
+    ):
+        """The batch runs by start date, latest first."""
+        from apps.commissioning.services.renewal import FAIL_INVALID, bulk_renew
+
+        common_end = datetime.date(2027, 12, 26)
+        dsd = DeliveryStationDayFactory()
+        good = _renewable_sub(
+            valid_from=datetime.date(2026, 1, 12), default_delivery_station_day=dsd
+        )
+        too_late = _renewable_sub(
+            valid_from=too_late_from,
+            valid_until=common_end,
+            default_delivery_station_day=dsd,
+        )
+
+        result = bulk_renew([good.pk, too_late.pk], new_valid_until=common_end)
+
+        assert result["created"] == 1
+        assert [(row["id"], row["reason"]) for row in result["failed"]] == [
+            (too_late.pk, FAIL_INVALID)
+        ]
+        renewal = Subscription.objects.get(previous_subscription=good)
+        assert renewal.valid_until == common_end
+        assert not Subscription.objects.filter(previous_subscription=too_late).exists()
 
 
 @pytest.mark.django_db
@@ -1078,3 +1125,400 @@ class TestADeletedRenewalDraft:
             if "renewal_declined_at" in entry.changes_dict
         ]
         assert any(old != "None" and new == "None" for old, new in changes)
+
+
+@pytest.mark.django_db
+class TestCancellingATermEndsItsRenewal:
+    """The office's cancel deletes the unconfirmed renewal and withdraws a
+    confirmed one with ``cancel_renewal``."""
+
+    # The Sunday of the frozen Monday's week, and the renewal's first day.
+    _LAST_DAY = datetime.date(2026, 12, 6)
+    _RENEWAL_FROM = _VALID_UNTIL + datetime.timedelta(days=1)
+
+    @pytest.fixture(autouse=True)
+    def _frozen_clock(self):
+        with time_machine.travel(datetime.datetime(2026, 11, 30, 12, 0), tick=False):
+            yield
+
+    @pytest.fixture()
+    def sub(self, tenant) -> Subscription:
+        return _renewable_sub(
+            default_delivery_station_day=DeliveryStationDayFactory(
+                capacity=1, valid_from=_VALID_FROM, valid_until=None
+            )
+        )
+
+    @pytest.fixture()
+    def honey(self, sub) -> Subscription:
+        """An additional share of the same member, over the same term."""
+        variation = ShareTypeVariationFactory(
+            share_type=ShareTypeFactory(
+                share_option="HONEY_SHARE", is_additional_share_type=True
+            )
+        )
+        ShareTypeVariationGrossPriceFactory(share_type_variation=variation)
+        return _renewable_sub(
+            member=sub.member,
+            share_type_variation=variation,
+            default_delivery_station_day=sub.default_delivery_station_day,
+        )
+
+    @staticmethod
+    def _renewal_of(term: Subscription) -> Subscription:
+        return Subscription.objects.get(previous_subscription=term)
+
+    @staticmethod
+    def _post(api_client, action: str, subscription: Subscription, payload=None):
+        from django.urls import reverse
+
+        return api_client.post(
+            reverse(f"abos-{action}", kwargs={"pk": subscription.pk}),
+            payload or {},
+            format="json",
+        )
+
+    def _cancel(self, api_client, term, effective_at=_LAST_DAY, **fields) -> None:
+        resp = self._post(
+            api_client,
+            "cancel",
+            term,
+            {"effective_at": effective_at.isoformat(), **fields},
+        )
+        assert resp.status_code == 200, resp.data
+        term.refresh_from_db()
+        assert term.cancelled_effective_at == effective_at
+
+    def _confirm(self, api_client, draft: Subscription) -> Subscription:
+        resp = self._post(api_client, "confirm", draft)
+        assert resp.status_code == 200, resp.data
+        draft.refresh_from_db()
+        return draft
+
+    @pytest.mark.parametrize("effective_at", [_LAST_DAY, _VALID_UNTIL])
+    def test_an_unconfirmed_renewal_is_deleted(self, api_client, sub, effective_at):
+        run_renewals(_TODAY, _MIN_WEEKS)
+        draft = self._renewal_of(sub)
+        assert CapacityReservation.objects.filter(subscription=draft).exists()
+
+        self._cancel(api_client, sub, effective_at)
+
+        assert not Subscription.objects.filter(pk=draft.pk).exists()
+        assert not CapacityReservation.objects.filter(
+            delivery_station_day=sub.default_delivery_station_day
+        ).exists()
+        assert sub.renewal_declined_at is not None
+
+    def test_a_chain_of_drafts_goes_whole(self, api_client, sub):
+        draft = create_renewal_draft(sub)
+        create_renewal_draft(draft)
+
+        self._cancel(api_client, sub)
+
+        assert list(Subscription.objects.filter(member=sub.member)) == [sub]
+
+    @pytest.mark.parametrize(
+        "fields",
+        [{}, {"cancel_renewal": False}, {"cancel_renewal": "false"}],
+        ids=["absent", "false", "false-as-text"],
+    )
+    def test_a_confirmed_renewal_runs_on_without_the_flag(
+        self, api_client, sub, fields
+    ):
+        renewal = self._confirm(api_client, create_renewal_draft(sub))
+        deliveries = ShareDelivery.objects.filter(subscription=renewal).count()
+        assert deliveries > 0
+
+        self._cancel(api_client, sub, **fields)
+
+        renewal.refresh_from_db()
+        assert renewal.cancelled_at is None
+        assert ShareDelivery.objects.filter(subscription=renewal).count() == deliveries
+
+    def test_a_confirmed_renewal_never_starts_with_the_flag(self, api_client, sub):
+        renewal = self._confirm(api_client, create_renewal_draft(sub))
+        term_end = renewal.valid_until
+        first = (
+            ShareDelivery.objects.filter(subscription=renewal)
+            .order_by("share__year", "share__delivery_week")
+            .first()
+        )
+        ShareDelivery.objects.filter(pk=first.pk).update(joker_taken=True)
+        week = (2027, 2)
+        variation_id = renewal.share_type_variation_id
+        station_day_id = renewal.default_delivery_station_day_id
+
+        def occupied() -> tuple[int, int]:
+            by_variation = VariationCapacityService.capacity_counts_by_week(
+                variation_ids=[variation_id], year_weeks=[week]
+            )
+            by_station_day = ShareDemandService.capacity_counts_by_week(
+                station_day_ids=[station_day_id], year_weeks=[week]
+            )
+            return (
+                by_variation.get((variation_id, *week), 0),
+                by_station_day.get((station_day_id, *week), 0),
+            )
+
+        assert occupied() == (1, 1)
+
+        self._cancel(api_client, sub, cancel_renewal=True, reason="Umzug")
+
+        renewal.refresh_from_db()
+        assert renewal.cancelled_at is not None
+        assert renewal.cancelled_effective_at == _VALID_UNTIL
+        assert renewal.valid_until == term_end
+        assert renewal.cancellation_reason == "Umzug"
+        assert not ShareDelivery.objects.filter(subscription=renewal).exists()
+        assert occupied() == (0, 0)
+
+    def test_the_draft_behind_a_withdrawn_renewal_goes_too(self, api_client, sub):
+        renewal = self._confirm(api_client, create_renewal_draft(sub))
+        draft = create_renewal_draft(renewal)
+
+        self._cancel(api_client, sub, cancel_renewal=True)
+
+        renewal.refresh_from_db()
+        assert renewal.cancelled_at is not None
+        assert not Subscription.objects.filter(pk=draft.pk).exists()
+
+    def test_a_renewal_moved_into_the_term_ends_with_it(self, api_client, sub):
+        renewal = self._confirm(
+            api_client,
+            SubscriptionFactory(
+                member=sub.member,
+                share_type_variation=sub.share_type_variation,
+                default_delivery_station_day=sub.default_delivery_station_day,
+                previous_subscription=sub,
+                valid_from=datetime.date(2026, 12, 21),
+                valid_until=datetime.date(2027, 12, 26),
+                price_per_delivery=Decimal("10.00"),
+            ),
+        )
+
+        self._cancel(api_client, sub, _VALID_UNTIL, cancel_renewal=True)
+
+        renewal.refresh_from_db()
+        assert renewal.cancelled_effective_at == _VALID_UNTIL
+        assert renewal.valid_until == _VALID_UNTIL
+        assert ShareDelivery.objects.filter(subscription=renewal).count() == 1
+
+    def test_a_rejected_renewal_is_kept_as_it_is(self, api_client, sub):
+        draft = create_renewal_draft(sub)
+        Subscription.objects.filter(pk=draft.pk).update(
+            admin_rejected_at=timezone.now()
+        )
+
+        self._cancel(api_client, sub, cancel_renewal=True)
+
+        draft.refresh_from_db()
+        assert draft.cancelled_at is None
+        assert sub.renewal_declined_at is None
+
+    @pytest.mark.parametrize("fields", [{}, {"cancel_renewal": True}])
+    def test_a_term_without_a_renewal_is_just_cancelled(self, api_client, sub, fields):
+        self._cancel(api_client, sub, **fields)
+
+        assert list(Subscription.objects.filter(member=sub.member)) == [sub]
+
+    def test_a_draft_moved_to_another_member_stays_confirmable(self, api_client, sub):
+        draft = create_renewal_draft(sub)
+        Subscription.objects.filter(pk=draft.pk).update(member=MemberFactory())
+
+        self._cancel(api_client, sub, cancel_renewal=True)
+
+        draft.refresh_from_db()
+        assert self._confirm(api_client, draft).admin_confirmed
+
+    def test_a_confirmed_renewal_of_another_member_runs_on(self, api_client, sub):
+        draft = create_renewal_draft(sub)
+        Subscription.objects.filter(pk=draft.pk).update(member=MemberFactory())
+        renewal = self._confirm(api_client, draft)
+
+        self._cancel(api_client, sub, cancel_renewal=True)
+
+        renewal.refresh_from_db()
+        assert renewal.cancelled_at is None
+
+    def test_a_forced_member_exit_keeps_the_draft_as_cancelled(self, sub):
+        draft = create_renewal_draft(sub)
+
+        cancel_member_with_coop_shares(
+            sub.member,
+            cancelled_by=JasminUserFactory(),
+            cancelled_effective_at=self._LAST_DAY,
+            force=True,
+        )
+
+        draft.refresh_from_db()
+        assert draft.cancelled_at is not None
+
+    def test_an_additional_share_cancelled_alone_loses_only_its_own_draft(
+        self, api_client, sub, honey
+    ):
+        draft = create_renewal_draft(sub)
+        create_renewal_draft(honey)
+
+        self._cancel(api_client, honey)
+
+        assert set(Subscription.objects.filter(member=sub.member)) == {
+            sub,
+            honey,
+            draft,
+        }
+
+    def test_an_additional_draft_goes_when_its_share_runs_out_with_the_base(
+        self, api_client, sub, honey
+    ):
+        run_renewals(_TODAY, _MIN_WEEKS)
+        assert Subscription.objects.filter(member=sub.member).count() == 4
+
+        self._cancel(api_client, sub, _VALID_UNTIL)
+
+        assert set(Subscription.objects.filter(member=sub.member)) == {sub, honey}
+        honey.refresh_from_db()
+        assert honey.cancelled_at is None
+        assert run_renewals(_TODAY, _MIN_WEEKS)["created"] == 0
+
+    def test_an_additional_draft_stays_while_the_base_renewal_does(
+        self, api_client, sub, honey
+    ):
+        self._confirm(api_client, create_renewal_draft(sub))
+        honey_draft = create_renewal_draft(honey)
+
+        self._cancel(api_client, sub)
+
+        honey.refresh_from_db()
+        assert honey.cancelled_at is not None
+        honey_draft.refresh_from_db()
+        assert self._confirm(api_client, honey_draft).admin_confirmed
+
+    def test_an_additional_draft_stays_on_a_new_base_still_a_draft(
+        self, api_client, sub, honey
+    ):
+        run_renewals(_TODAY, _MIN_WEEKS)
+        honey_draft = self._renewal_of(honey)
+        new_base = SubscriptionFactory(
+            member=sub.member,
+            share_type_variation=ShareTypeVariationFactory(
+                share_type=sub.share_type_variation.share_type
+            ),
+            default_delivery_station_day=sub.default_delivery_station_day,
+            valid_from=self._RENEWAL_FROM,
+            valid_until=datetime.date(2027, 12, 26),
+        )
+
+        self._cancel(api_client, sub, _VALID_UNTIL)
+
+        assert set(Subscription.objects.filter(member=sub.member)) == {
+            sub,
+            honey,
+            new_base,
+            honey_draft,
+        }
+
+    def test_an_additional_draft_goes_with_the_withdrawn_base_renewal(
+        self, api_client, sub, honey
+    ):
+        renewal = self._confirm(api_client, create_renewal_draft(sub))
+        create_renewal_draft(honey)
+
+        self._cancel(api_client, sub, cancel_renewal=True)
+
+        assert set(Subscription.objects.filter(member=sub.member)) == {
+            sub,
+            honey,
+            renewal,
+        }
+
+    def test_base_and_additional_share_end_with_both_confirmed_renewals(
+        self, api_client, sub, honey
+    ):
+        self._confirm(api_client, create_renewal_draft(sub))
+        self._confirm(api_client, create_renewal_draft(honey))
+
+        self._cancel(api_client, sub, cancel_renewal=True)
+
+        subscriptions = Subscription.objects.filter(member=sub.member)
+        assert subscriptions.count() == 4
+        assert not subscriptions.filter(cancelled_at__isnull=True).exists()
+        assert not ShareDelivery.objects.filter(
+            subscription__previous_subscription__isnull=False
+        ).exists()
+
+
+@pytest.mark.django_db
+class TestConfirmingARenewalOfACancelledTerm:
+    """The renewal of a cancelled term can't be confirmed."""
+
+    @pytest.fixture(autouse=True)
+    def _frozen_clock(self):
+        with time_machine.travel(datetime.datetime(2026, 11, 30, 12, 0), tick=False):
+            yield
+
+    @staticmethod
+    def _confirm(api_client, draft: Subscription):
+        from django.urls import reverse
+
+        return api_client.post(reverse("abos-confirm", kwargs={"pk": draft.pk}))
+
+    def test_it_is_refused(self, api_client, tenant):
+        sub = _renewable_sub()
+        draft = create_renewal_draft(sub)
+        # The service alone leaves the renewal to its caller.
+        SubscriptionService().cancel_subscription(
+            sub,
+            cancelled_by=JasminUserFactory(),
+            effective_at=datetime.date(2026, 12, 6),
+        )
+
+        resp = self._confirm(api_client, draft)
+
+        assert resp.status_code == 409, resp.data
+        assert resp.data["code"] == "subscription.predecessor_cancelled"
+        assert resp.data["details"] == {"predecessor": sub.renewal_display_id}
+        draft.refresh_from_db()
+        assert not draft.admin_confirmed
+        assert not ShareDelivery.objects.filter(subscription=draft).exists()
+
+    def test_it_is_confirmed_while_the_term_runs(self, api_client, tenant):
+        draft = create_renewal_draft(_renewable_sub())
+
+        resp = self._confirm(api_client, draft)
+
+        assert resp.status_code == 200, resp.data
+
+    def test_linked_terms_of_a_departed_member_are_both_confirmed(
+        self, api_client, tenant
+    ):
+        """Onboarding records terms that already ran, which the member's exit
+        has stamped cancelled as drafts."""
+        _make_settings(tenant, onboarding_mode=True)
+        exit_date = datetime.date(2026, 11, 29)
+        member = MemberFactory(
+            admin_confirmed=True, entry_date=datetime.date(2020, 3, 2)
+        )
+        first = _renewable_sub(
+            member=member,
+            admin_confirmed=False,
+            valid_until=datetime.date(2026, 6, 28),
+        )
+        second = _renewable_sub(
+            member=member,
+            admin_confirmed=False,
+            share_type_variation=first.share_type_variation,
+            default_delivery_station_day=first.default_delivery_station_day,
+            previous_subscription=first,
+            valid_from=datetime.date(2026, 6, 29),
+            valid_until=exit_date,
+        )
+        Member.objects.filter(pk=member.pk).update(
+            cancelled_at=timezone.now(), cancelled_effective_at=exit_date
+        )
+        Subscription.objects.filter(member=member).update(
+            cancelled_at=timezone.now(), cancelled_effective_at=F("valid_until")
+        )
+
+        for draft in (first, second):
+            resp = self._confirm(api_client, draft)
+            assert resp.status_code == 200, resp.data

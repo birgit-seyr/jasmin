@@ -526,7 +526,7 @@ describe("NewSubscriptionModal — size names", () => {
     ["Family box", "Family box", ""],
     ["", "M", "M"],
   ])("names the size %j on the card and in the title as %j", (sizeName, shown, onTile) => {
-    offered = { ...VARIATION, size_name: sizeName };
+    offered = { ...VARIATION, size_name: sizeName, label: `Gemüse ${shown}` };
     rolesMock.mockReturnValue({ isMemberOnly: false });
     getSettingMock.mockImplementation((_k: string, fb?: unknown) => fb);
 
@@ -538,7 +538,7 @@ describe("NewSubscriptionModal — size names", () => {
     fireEvent.click(card);
 
     expect(document.querySelector(".ant-modal-title")).toHaveTextContent(
-      `Gemüse – ${shown}`,
+      `Gemüse ${shown}`,
     );
   });
 });

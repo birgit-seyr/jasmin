@@ -20,6 +20,7 @@ from django.utils import timezone
 
 from apps.authz.roles import STAFF_ROLES, Role
 from apps.shared.audit_log import update_and_log
+from apps.shared.tenant_urls import frontend_base_url, tenant_name
 
 from ..errors import (
     LinkingRejectedMember,
@@ -107,7 +108,6 @@ class MemberService:
         *,
         admin_user: JasminUser | None,
         notify_user: bool,
-        request: Any | None = None,
         confirm_active_user: bool = True,
     ) -> Member:
         """Link `member` to an existing `user` and apply status side-effects.
@@ -139,12 +139,9 @@ class MemberService:
                 # this matches the ``accept_invitation`` call site, and
                 # include the portal URL the body's "log in at …" line
                 # depends on.
-                from apps.shared.tenant_urls import frontend_base_url
-
                 self._send_email(
                     member,
                     slug="accounts.welcome_user",
-                    request=request,
                     extra_context={
                         "user": {"first_name": user.first_name},
                         "portal_url": frontend_base_url(),
@@ -201,7 +198,6 @@ class MemberService:
         member: Member,
         *,
         admin_user: JasminUser,
-        request: Any | None = None,
         confirmed_at: datetime | None = None,
         notify: bool = True,
         allow_cancelled: bool = False,
@@ -278,7 +274,6 @@ class MemberService:
             self._send_email(
                 member,
                 slug="accounts.application_approved",
-                request=request,
                 extra_context={
                     "applicant": {
                         "first_name": member.first_name,
@@ -296,7 +291,6 @@ class MemberService:
         *,
         admin_user: JasminUser,
         reason: str | None,
-        request: Any | None = None,
     ) -> Member:
         """Reject `member` (with optional reason) and best-effort notify.
 
@@ -358,7 +352,6 @@ class MemberService:
             self._send_email(
                 member,
                 slug="accounts.application_rejected",
-                request=request,
                 extra_context={
                     "applicant": {"first_name": member.first_name},
                     "reason": reason or "",
@@ -667,7 +660,6 @@ class MemberService:
         member: Member,
         *,
         slug: str,
-        request: Any | None,
         extra_context: dict[str, Any] | None = None,
         log_label: str,
     ) -> None:
@@ -683,13 +675,12 @@ class MemberService:
         immediately, so non-transactional callers (e.g. plain shell
         scripts) get fire-and-forget semantics.
         """
-        tenant = getattr(request, "tenant", None) if request is not None else None
         # Flatten to plain scalars — never hand a live ORM instance to the
         # tenant-editable email renderer (see template_renderer._resolve).
         # These are the only ``member.*`` fields the member-lifecycle
         # templates (welcome / approved / rejected) reference.
         context: dict[str, Any] = {
-            "tenant_name": getattr(tenant, "name", "") or "",
+            "tenant_name": tenant_name(),
             "member": {
                 "first_name": member.first_name,
                 "member_number": member.member_number,

@@ -69,7 +69,7 @@ export default function GdprSubjectActions({
       });
       downloadBlob(blob, `personal-data-${subject.kind}-${subject.id}.json`);
     } catch (error) {
-      notify.error(getErrorMessage(error));
+      notify.error(getErrorMessage(error, t("common.action_failed")));
     } finally {
       setExporting(false);
     }

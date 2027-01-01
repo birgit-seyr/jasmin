@@ -276,7 +276,7 @@ vi.mock("@features/members/modals/SepaSetupModal", () => ({
       />
     ) : null,
 }));
-// Imported from source modules directly (named exports) to dodge a chunk cycle.
+// The page imports these from their own modules, not from the modals barrel.
 vi.mock("@features/members/modals/AdminConfirmationModalMembers", () => ({
   AdminConfirmationModalMembers: ({
     open,

@@ -132,10 +132,33 @@ function renderModal(overrides: Record<string, unknown> = {}) {
       onClose={onClose}
       onCancelled={onCancelled}
       subscription={abo as never}
+      renewal={null}
       {...overrides}
     />,
   );
   return { onClose, onCancelled };
+}
+
+const renewal = {
+  key: "abo-43",
+  id: "abo-43",
+  renewal_display_id: "42-2",
+  previous_subscription: "abo-42",
+  valid_from: nextSunday.add(1, "year").add(1, "day").format("YYYY-MM-DD"),
+  valid_until: nextSunday.add(2, "year").format("YYYY-MM-DD"),
+  admin_confirmed: true,
+};
+
+const renewalCheckbox = () =>
+  screen.queryByRole("checkbox", {
+    name: "members.cancel_abo_renewal_confirmed",
+  });
+
+async function submittedBody() {
+  setDate(nextSunday.format("YYYY-MM-DD"));
+  fireEvent.click(screen.getByTestId("primary"));
+  await waitFor(() => expect(cancelCreateMock).toHaveBeenCalledTimes(1));
+  return cancelCreateMock.mock.calls[0]![1] as { cancel_renewal?: boolean };
 }
 
 function setDate(value: string) {
@@ -244,6 +267,55 @@ describe("CancelSubscriptionModal", () => {
       reason: undefined,
     });
     expect(notifyErrorMock).not.toHaveBeenCalled();
+  });
+
+  it("says nothing about a renewal when there is none", async () => {
+    renderModal();
+
+    expect(renewalCheckbox()).not.toBeInTheDocument();
+    expect((await submittedBody()).cancel_renewal).toBeUndefined();
+  });
+
+  it("offers no choice for an unconfirmed renewal and ends it", async () => {
+    renderModal({ renewal: { ...renewal, admin_confirmed: false } });
+
+    expect(renewalCheckbox()).not.toBeInTheDocument();
+    expect((await submittedBody()).cancel_renewal).toBe(true);
+  });
+
+  it("cancels a confirmed renewal too unless the box is unticked", async () => {
+    renderModal({ renewal });
+
+    expect(renewalCheckbox()).toBeChecked();
+    expect((await submittedBody()).cancel_renewal).toBe(true);
+  });
+
+  it("keeps a confirmed renewal once the box is unticked", async () => {
+    renderModal({ renewal });
+
+    fireEvent.click(renewalCheckbox()!);
+
+    expect(renewalCheckbox()).not.toBeChecked();
+    expect((await submittedBody()).cancel_renewal).toBe(false);
+  });
+
+  it("ticks the box again when it opens for another row", () => {
+    const modalFor = (id: string) => (
+      <CancelSubscriptionModal
+        open
+        onClose={vi.fn()}
+        onCancelled={vi.fn()}
+        subscription={{ ...abo, id } as never}
+        renewal={renewal}
+      />
+    );
+    const { rerender } = render(modalFor("abo-42"));
+    fireEvent.click(renewalCheckbox()!);
+    expect(renewalCheckbox()).not.toBeChecked();
+
+    rerender(modalFor("abo-50"));
+
+    expect(renewalCheckbox()).toBeChecked();
   });
 
   it("does nothing when no date is picked (primary button is inert)", () => {

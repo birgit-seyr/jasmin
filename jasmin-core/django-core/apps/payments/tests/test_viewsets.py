@@ -310,6 +310,14 @@ class TestBillingProfileViewSet:
         billing_profile.refresh_from_db()
         assert billing_profile.member_id == original_member_id
 
+    def test_the_office_cannot_delete_a_profile(
+        self, api_client, tenant, billing_profile
+    ):
+        resp = api_client.delete(f"{self.URL}{billing_profile.pk}/")
+
+        assert resp.status_code == status.HTTP_405_METHOD_NOT_ALLOWED
+        assert BillingProfile.objects.filter(pk=billing_profile.pk).exists()
+
 
 # ---------------------------------------------------------------------------
 # ChargeScheduleViewSet

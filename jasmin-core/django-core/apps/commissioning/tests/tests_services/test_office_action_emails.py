@@ -30,6 +30,7 @@ from apps.commissioning.tests.factories import (
     SharesDeliveryDayFactory,
     ShareTypeFactory,
     ShareTypeVariationFactory,
+    SubscriptionFactory,
 )
 from apps.commissioning.tests.tests_services.test_invoice_service import (
     _finalized_delivery_note,
@@ -88,14 +89,27 @@ class TestSubscriptionCancelled:
         subscription.confirm(admin_user=JasminUserFactory(), save=True)
         return subscription
 
-    def _cancel(self, api_client, subscription):
+    def _renewed(self, subscription) -> Subscription:
+        """The confirmed renewal of ``subscription``."""
+        renewal = SubscriptionFactory(
+            member=subscription.member,
+            share_type_variation=subscription.share_type_variation,
+            default_delivery_station_day=subscription.default_delivery_station_day,
+            previous_subscription=subscription,
+            valid_from=datetime.date(2026, 6, 1),
+            valid_until=datetime.date(2026, 7, 26),
+        )
+        renewal.confirm(admin_user=JasminUserFactory(), save=True)
+        return renewal
+
+    def _cancel(self, api_client, subscription, **fields):
         with (
             patch(_SEND, return_value=True) as send,
             TestCase.captureOnCommitCallbacks(execute=True),
         ):
             response = api_client.post(
                 reverse("abos-cancel", args=[subscription.pk]),
-                {"effective_at": LAST_DAY.isoformat()},
+                {"effective_at": LAST_DAY.isoformat(), **fields},
                 format="json",
             )
         assert response.status_code == status.HTTP_200_OK, response.data
@@ -126,6 +140,39 @@ class TestSubscriptionCancelled:
 
         [context] = self._cancel(api_client, additional)
 
+        assert context["ended_with_it"] == ""
+
+    def test_an_additional_share_and_its_renewal_are_named_once(
+        self, api_client, station_day
+    ):
+        member = MemberFactory()
+        base = self._confirmed(member, station_day)
+        additional = self._confirmed(member, station_day, additional=True)
+        self._renewed(base)
+        renewal = self._renewed(additional)
+
+        [context] = self._cancel(api_client, base, cancel_renewal=True)
+
+        renewal.refresh_from_db()
+        assert renewal.cancelled_at is not None
+        name = additional.share_type_variation.share_type.name
+        assert context["ended_with_it"] == (
+            f"{name} ({context['cancelled_effective_at']})"
+        )
+
+    def test_the_renewal_of_an_additional_share_ending_alone_is_not_named(
+        self, api_client, station_day
+    ):
+        member = MemberFactory()
+        base = self._confirmed(member, station_day)
+        additional = self._confirmed(member, station_day, additional=True)
+        self._renewed(base)
+        renewal = self._renewed(additional)
+
+        [context] = self._cancel(api_client, additional, cancel_renewal=True)
+
+        renewal.refresh_from_db()
+        assert renewal.cancelled_at is not None
         assert context["ended_with_it"] == ""
 
     def test_cancelling_again_sends_nothing(self, api_client, station_day):

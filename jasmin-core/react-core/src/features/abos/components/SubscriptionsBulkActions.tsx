@@ -8,8 +8,8 @@
  * so the office sees exactly what did NOT renew and why. Selection stays in page.
  *
  * The renew button opens a small modal to set ONE common end date for the batch
- * (pre-set to ~one year out, on a Sunday), adjustable before confirming. Omitting
- * a date keeps each predecessor's term length (the sweep's default).
+ * (pre-set to ~one year out, on a Sunday), adjustable before confirming. Without
+ * a date each renewal ends by the farm's end rule, as in the sweep.
  */
 
 import { Button, DatePicker, Modal } from "antd";

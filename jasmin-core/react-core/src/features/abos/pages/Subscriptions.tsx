@@ -27,9 +27,6 @@ import {
   OnboardingModeBanner,
   OnboardingModeSwitch,
 } from "@features/members/components/OnboardingMode";
-// Imported directly from the source module (not the ``hooks`` barrel) to
-// avoid a Rollup chunk cycle: the barrel re-exports ``useSubscriptionListColumns`` while
-// that module transitively depends back on the barrel (via the ``ui`` barrel).
 import SubscriptionsBulkActions from "@features/abos/components/SubscriptionsBulkActions";
 import { useSubscriptionListColumns } from "@features/abos/hooks/columns/useSubscriptionListColumns";
 import { useAdminConfirmationModalSubscriptions } from "@features/abos/hooks/modals/useAdminConfirmationModalSubscriptions";
@@ -51,6 +48,21 @@ import { validateCancelledDate } from "./validation";
 // waiting list leaves it.
 const isOnWaitingList = (record: TableRecord) =>
   Boolean((record as SubscriptionRecord).on_waiting_list);
+
+// The term that ends with ``subscription`` when that one is cancelled. One
+// handed over to another member stays.
+const findRenewal = (
+  rows: SubscriptionRecord[],
+  subscription: SubscriptionRecord | null,
+): SubscriptionRecord | null =>
+  rows.find(
+    (row) =>
+      subscription !== null &&
+      row.previous_subscription === subscription.id &&
+      row.member === subscription.member &&
+      !row.cancelled_at &&
+      !row.admin_rejected_at,
+  ) ?? null;
 
 export default function Subscriptions() {
   const { t } = useTranslation();
@@ -167,9 +179,7 @@ export default function Subscriptions() {
     getShareTypeVariationsForRow,
   } = useSubscriptionListData();
 
-  // Thin i18n wrapper over the pure validation in
-  // ``pages/abos/validation.ts``. Pulled out so the date math is
-  // unit-tested independently from React / i18n.
+  // Thin i18n wrapper over the pure validation in ``./validation.ts``.
   const validateCancelledDateWithMessage = useCallback(
     (record: SubscriptionRecord) => {
       const result = validateCancelledDate(record, dateFormat);
@@ -466,6 +476,7 @@ export default function Subscriptions() {
           setCancelRecord(null);
         }}
         subscription={cancelRecord}
+        renewal={findRenewal(data, cancelRecord)}
         onCancelled={invalidateData}
       />
 

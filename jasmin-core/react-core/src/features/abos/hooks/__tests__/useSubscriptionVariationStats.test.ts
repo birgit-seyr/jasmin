@@ -152,8 +152,8 @@ describe("useSubscriptionVariationStats", () => {
       ]),
     ).result.current.variationLegendById;
 
-    expect(legend.get("1")?.label).toBe("Veg · Family box");
-    expect(legend.get("2")?.label).toBe("Veg · HALF");
+    expect(legend.get("1")?.label).toBe("Veg Family box");
+    expect(legend.get("2")?.label).toBe("Veg HALF");
   });
 
   it("draws the eighth variation white instead of black in the dark theme", () => {

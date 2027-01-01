@@ -701,6 +701,8 @@ export default function ShareTypeVariationModal({
               dataIndex: "requires_optin",
               key: "requires_optin",
               inputType: "checkbox",
+              // The backend refuses the change once the size has deliveries.
+              disabled: (record: TableRecord) => Boolean(record.has_deliveries),
               required: false,
               width: "6em",
               align: "center",

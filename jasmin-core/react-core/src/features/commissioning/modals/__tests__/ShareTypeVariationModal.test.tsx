@@ -16,6 +16,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import i18n from "@shared/i18n";
 import { flushMicrotasks, profileRenders } from "@/test/profileRenders";
 
 // The canonical mock, with one `t` for every render as react-i18next keeps it:
@@ -190,6 +191,17 @@ vi.mock("../VirtualComponentModal", () => ({
 }));
 
 import ShareTypeVariationModal from "../ShareTypeVariationModal";
+import {
+  editingRow,
+  loaded,
+  pick,
+  pickDate,
+  pickSize,
+  rowWithCapacity,
+  save,
+  startNewVariation,
+  typeInto,
+} from "./shareTypeVariationModal.helpers";
 
 // ── Fixtures ────────────────────────────────────────────────────────────────
 
@@ -284,94 +296,12 @@ function renderModal() {
   return { profiler };
 }
 
-const table = () => {
-  const element = document.querySelector<HTMLElement>(".ant-table-tbody");
-  if (!element) throw new Error("No table is shown");
-  return element;
-};
-
-/** The saved row of a variation, found by its capacity (unique per fixture). */
-function rowWithCapacity(capacity: number): HTMLElement {
-  const row = within(table())
-    .getAllByRole("row")
-    .find((candidate) =>
-      within(candidate).queryByText(String(capacity), { exact: true }),
-    );
-  if (!row) throw new Error(`No row has capacity ${capacity}`);
-  return row;
-}
-
-function editingRow(): HTMLElement {
-  const row = screen.getByRole("button", { name: "table.save" }).closest("tr");
-  if (!row) throw new Error("No row is being edited");
-  return row;
-}
-
-function openCalendar(): HTMLElement {
-  const open = Array.from(
-    document.querySelectorAll<HTMLElement>(".ant-picker-dropdown"),
-  ).filter(
-    (dropdown) => !dropdown.classList.contains("ant-picker-dropdown-hidden"),
-  );
-  const calendar = open[open.length - 1];
-  if (!calendar) throw new Error("No date picker is open");
-  return calendar;
-}
-
-async function pickDate(label: string, isoDate: string) {
-  await userEvent.click(within(editingRow()).getByLabelText(label));
-  const cell = openCalendar().querySelector<HTMLElement>(
-    `td[title="${isoDate}"]`,
-  );
-  if (!cell) throw new Error(`No calendar cell for ${isoDate}`);
-  await userEvent.click(cell);
-}
-
-async function pick(select: string, title: string) {
-  await userEvent.click(
-    within(editingRow()).getByRole("combobox", { name: select }),
-  );
-  const option = await waitFor(() => {
-    const match = Array.from(
-      document.querySelectorAll<HTMLElement>(
-        ".ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option",
-      ),
-    ).find((item) => item.getAttribute("title") === title);
-    if (!match) throw new Error(`No ${title} is offered`);
-    return match;
-  });
-  await userEvent.click(option);
-}
-
-const pickSize = (size: string) => pick("commissioning.size", `commissioning.${size}`);
-
-async function typeInto(label: string, text: string) {
-  const input = within(editingRow()).getByLabelText(label);
-  await userEvent.clear(input);
-  await userEvent.type(input, text);
-}
-
 const VALID_FROM = "configuration.valid_from";
 const VALID_UNTIL = "configuration.valid_until";
 const SORT_ORDER = "commissioning.sort_order";
 const CAPACITY = "commissioning.capacity";
 // The components button names whether the size is virtual.
 const PHYSICAL_SIZE_COMPONENTS = "commissioning.virtual_components_button.physical";
-
-async function startNewVariation() {
-  await userEvent.click(
-    screen.getByRole("button", { name: /table\.add_record/ }),
-  );
-}
-
-async function save() {
-  await userEvent.click(screen.getByRole("button", { name: "table.save" }));
-}
-
-/** Waits until the variations are listed. */
-async function loaded() {
-  await waitFor(() => rowWithCapacity(100));
-}
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -764,6 +694,75 @@ describe("ShareTypeVariationModal sizes over time", () => {
       await screen.findAllByText(/errors\.time_bound\.overlap/),
     ).not.toHaveLength(0);
     expect(api.update).not.toHaveBeenCalled();
+  });
+});
+
+// ── On-off sizes ────────────────────────────────────────────────────────────
+
+describe("ShareTypeVariationModal on-off sizes", () => {
+  const onOffBox = () =>
+    within(editingRow()).getByRole("checkbox", { name: "commissioning.requires_optin" });
+
+  beforeEach(() => {
+    tenantSettings.values = { allows_share_type_variation_optin: true };
+  });
+
+  it.each([
+    ["locks the on-off checkbox of a size with deliveries", true],
+    ["leaves the on-off checkbox of a size without deliveries open", false],
+  ])("%s", async (_, hasDeliveries) => {
+    serverRows = [{ ...MEDIUM, requires_optin: true, has_deliveries: hasDeliveries }];
+    renderModal();
+    await loaded();
+
+    await userEvent.click(
+      within(rowWithCapacity(100)).getByRole("button", { name: "table.edit" }),
+    );
+
+    expect(onOffBox()).toBeChecked();
+    if (hasDeliveries) expect(onOffBox()).toBeDisabled();
+    else expect(onOffBox()).toBeEnabled();
+  });
+
+  it("lets a new size be on-off", async () => {
+    renderModal();
+    await loaded();
+
+    await startNewVariation();
+
+    expect(onOffBox()).toBeEnabled();
+  });
+
+  it("says why when deliveries arrived after the dialog was opened", async () => {
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    api.update.mockRejectedValueOnce({
+      isAxiosError: true,
+      response: {
+        status: 409,
+        data: {
+          code: "share_type_variation.optin_locked",
+          message: "Whether a size is on-off can't change once it has deliveries.",
+          field: "requires_optin",
+        },
+      },
+    });
+    serverRows = [{ ...MEDIUM, requires_optin: false, has_deliveries: false }];
+    renderModal();
+    await loaded();
+
+    await userEvent.click(
+      within(rowWithCapacity(100)).getByRole("button", { name: "table.edit" }),
+    );
+    await userEvent.click(onOffBox());
+    await save();
+
+    const message = i18n.t("errors.share_type_variation.optin_locked");
+    expect(message).not.toBe("errors.share_type_variation.optin_locked");
+    expect(
+      await screen.findByText(`${message} — table.save_failed_hint`),
+    ).toBeInTheDocument();
+    expect(onOffBox()).toBeChecked();
+    consoleError.mockRestore();
   });
 });
 

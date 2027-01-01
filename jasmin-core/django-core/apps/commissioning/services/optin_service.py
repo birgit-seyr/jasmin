@@ -33,6 +33,7 @@ from django.utils import timezone
 from apps.commissioning.errors import (
     OptinDeadlinePassed,
     OptinNotApplicable,
+    ShareTypeVariationOptinLocked,
 )
 from apps.commissioning.utils.iso_week_utils import share_delivery_date
 from apps.shared.subscription_hooks import notify_subscription_changed
@@ -44,6 +45,27 @@ if TYPE_CHECKING:
     from apps.commissioning.models import Member, ShareDelivery
 
 logger = logging.getLogger(__name__)
+
+
+def refuse_optin_change_in_use(variation_id: str) -> None:
+    """Refuse to switch a size between on-off and ordinary once it has any
+    delivery, past or future (``ShareTypeVariationOptinLocked``).
+
+    Runs inside the transaction of the write it guards. Confirming a
+    subscription locks the size's row before it creates the deliveries, so the
+    lock here makes the two take turns.
+    """
+    from apps.commissioning.models import ShareDelivery, ShareTypeVariation
+
+    ShareTypeVariation.objects.select_for_update(no_key=True).get(pk=variation_id)
+    if ShareDelivery.objects.filter(
+        share__share_type_variation_id=variation_id
+    ).exists():
+        raise ShareTypeVariationOptinLocked(
+            "Whether a size is on-off can't change once it has deliveries. "
+            "Give the new rule to a new row of the same size.",
+            field="requires_optin",
+        )
 
 
 class OptinService:

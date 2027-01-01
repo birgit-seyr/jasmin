@@ -111,7 +111,7 @@ export default function EraseSubjectModal({
       if (blockerTexts) {
         setBlockers(blockerTexts);
       } else {
-        notify.error(getErrorMessage(error));
+        notify.error(getErrorMessage(error, t("common.action_failed")));
       }
     }
   };

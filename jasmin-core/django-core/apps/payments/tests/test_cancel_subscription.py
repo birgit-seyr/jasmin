@@ -11,7 +11,9 @@ from decimal import Decimal
 import pytest
 import time_machine
 
+from apps.commissioning.services.subscription_emails import cancel_and_notify
 from apps.commissioning.services.subscription_service import SubscriptionService
+from apps.commissioning.tests.factories import SubscriptionFactory
 from apps.payments.constants import ChargeStatus
 from apps.payments.models import ChargeSchedule
 from apps.payments.services import ChargeScheduleService
@@ -140,6 +142,54 @@ class TestCancelSubscriptionPreservesLockedCharges:
 
         # The periods stay as rows of 0.00, which no billing run collects.
         assert not to_collect.exists()
+
+    @time_machine.travel("2026-06-01")
+    def test_a_renewal_withdrawn_with_its_term_keeps_only_issued_charges(
+        self,
+        tenant,
+        tenant_settings,
+        billing_profile,
+        subscription,
+        user,
+    ):
+        member = subscription.member
+        subscription.admin_confirmed = True
+        subscription.save()
+        renewal = SubscriptionFactory(
+            member=member,
+            share_type_variation=subscription.share_type_variation,
+            default_delivery_station_day=subscription.default_delivery_station_day,
+            payment_cycle=subscription.payment_cycle,
+            previous_subscription=subscription,
+            valid_from=datetime.date(2026, 12, 28),
+            valid_until=datetime.date(2027, 12, 26),
+            price_per_delivery=Decimal("10.00"),
+            admin_confirmed=True,
+        )
+        _make_charge(member, renewal, due_date=datetime.date(2027, 2, 1))
+        issued = _make_charge(
+            member,
+            renewal,
+            due_date=datetime.date(2027, 3, 1),
+            status=ChargeStatus.ISSUED,
+        )
+        to_collect = ChargeSchedule.objects.filter(
+            subscription=renewal,
+            status=ChargeStatus.PLANNED,
+            expected_amount__gt=Decimal("0"),
+        )
+        assert to_collect.exists()
+
+        cancel_and_notify(
+            subscription,
+            cancelled_by=user,
+            effective_at=datetime.date(2026, 6, 28),
+            cancel_renewal=True,
+        )
+
+        assert not to_collect.exists()
+        issued.refresh_from_db()
+        assert issued.status == ChargeStatus.ISSUED
 
 
 @pytest.mark.django_db

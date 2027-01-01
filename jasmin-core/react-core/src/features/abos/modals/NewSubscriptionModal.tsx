@@ -40,7 +40,6 @@ import {
   useDeliveryStationDays,
   usePaymentCycles,
   useShareTypes,
-  useShareTypeVariationSizeOptions,
   useSubscriptionTerm,
   useTenant,
 } from "@hooks/index";
@@ -130,7 +129,6 @@ const NewSubscriptionModal: FC<NewSubscriptionModalProps> = ({
   const { t } = useTranslation();
   const { currencySymbol, formatCurrency } = useCurrency();
   const { dateFormat, formatDate, formatDateForAPI } = useDateFormat();
-  const { getShareTypeVariationSizeLabel } = useShareTypeVariationSizeOptions();
   // A member subscribing for THEMSELVES, whatever staff roles they also hold,
   // uses the member-scoped endpoint. The price is read-only (server-derived)
   // UNLESS the tenant allows solidarity pricing, in which case the member may
@@ -791,8 +789,7 @@ const NewSubscriptionModal: FC<NewSubscriptionModalProps> = ({
                 size="small"
                 aria-label={t("common.back")}
               />
-              {selectedVariation.share_type_name} –{" "}
-              {getShareTypeVariationSizeLabel(selectedVariation.size, selectedVariation.size_name)}
+              {selectedVariation.label}
             </Space>
           ) : (
             t("members.additional_subscription")

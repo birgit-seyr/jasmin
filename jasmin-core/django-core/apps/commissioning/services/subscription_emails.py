@@ -1,4 +1,5 @@
-"""Cancelling a subscription for the office, with the email the member gets."""
+"""Cancelling a subscription for the office: its renewal goes with it, and the
+member gets one email."""
 
 from __future__ import annotations
 
@@ -8,13 +9,16 @@ from collections.abc import Iterable
 from typing import Any
 
 from django.db import transaction
+from django.db.models import F
 
 from apps.shared.display_formats import DisplayFormats
 from apps.shared.tenant_urls import tenant_name
 
 from ..models import Subscription
+from .additional_share_policy import base_terms, coverage_end
 from .member_cancellation import lock_subscriptions
 from .member_email import schedule_member_email
+from .renewal import decline_renewal
 from .subscription_service import SubscriptionService
 
 logger = logging.getLogger(__name__)
@@ -60,6 +64,99 @@ def send_subscription_cancelled_email(
     )
 
 
+def _end_renewal(
+    subscription: Subscription,
+    *,
+    cancelled_by: Any,
+    effective_at: datetime.date,
+    reason: str | None,
+    withdraw_confirmed: bool,
+) -> None:
+    """End the renewal of ``subscription``, which ends on ``effective_at``, and
+    the renewals behind it.
+
+    An unconfirmed one is deleted as a declined renewal. A confirmed one is
+    cancelled to the Sunday before it starts, so that it never runs, but only
+    with ``withdraw_confirmed``. One the office moved to another member is that
+    member's own subscription and stays."""
+    renewal = (
+        Subscription.objects.select_for_update()
+        .filter(
+            previous_subscription_id=subscription.pk,
+            member_id=subscription.member_id,
+            cancelled_at__isnull=True,
+            admin_rejected_at__isnull=True,
+        )
+        .first()
+    )
+    if renewal is None:
+        return
+    if not renewal.admin_confirmed:
+        # Before the delete, which clears the link that finds the next one.
+        _end_renewal(
+            renewal,
+            cancelled_by=cancelled_by,
+            effective_at=effective_at,
+            reason=reason,
+            withdraw_confirmed=withdraw_confirmed,
+        )
+        decline_renewal(renewal)
+        renewal.delete()
+        return
+    if not withdraw_confirmed:
+        return
+    # A renewal whose start was moved into this term ends together with it.
+    last_day = max(effective_at, renewal.valid_from - datetime.timedelta(days=1))
+    if renewal.valid_until is not None and last_day >= renewal.valid_until:
+        return
+    SubscriptionService().cancel_subscription(
+        renewal, cancelled_by=cancelled_by, effective_at=last_day, reason=reason
+    )
+    _end_renewal(
+        renewal,
+        cancelled_by=cancelled_by,
+        effective_at=last_day,
+        reason=reason,
+        withdraw_confirmed=True,
+    )
+
+
+def _delete_additional_renewals_without_base(
+    base: Subscription,
+    *,
+    cancelled_by: Any,
+    effective_at: datetime.date,
+    reason: str | None,
+) -> None:
+    """Delete the member's unconfirmed renewals of additional shares that no
+    base share covers on their first day, now that ``base`` is cancelled. A
+    draft base counts: the office may still confirm both."""
+    if base.share_type_variation.share_type.is_additional_share_type:
+        return
+    drafts = Subscription.objects.filter(
+        member_id=base.member_id,
+        share_type_variation__share_type__is_additional_share_type=True,
+        admin_confirmed=False,
+        admin_rejected_at__isnull=True,
+        cancelled_at__isnull=True,
+        previous_subscription__member_id=base.member_id,
+        # A draft behind another draft goes with that one.
+        previous_subscription__admin_confirmed=True,
+    ).select_related("previous_subscription")
+    terms = base_terms(base.member_id, confirmed_only=False)
+    for draft in drafts:
+        previous = draft.previous_subscription
+        if previous is None or coverage_end(terms, draft.valid_from) is not None:
+            continue
+        _end_renewal(
+            previous,
+            cancelled_by=cancelled_by,
+            effective_at=effective_at,
+            reason=reason,
+            withdraw_confirmed=False,
+        )
+
+
 @transaction.atomic
 def cancel_and_notify(
     subscription: Subscription,
@@ -67,11 +164,15 @@ def cancel_and_notify(
     cancelled_by: Any,
     effective_at: datetime.date,
     reason: str | None = None,
+    cancel_renewal: bool = False,
 ) -> Subscription:
     """``cancel_subscription`` for a cancellation of the subscription
     itself, with one email to the member that also names the additional
-    shares ending with it. A member's exit calls ``cancel_subscription``
-    directly: the exit has an email of its own."""
+    shares ending with it. Its unconfirmed renewal is deleted; a confirmed one
+    is withdrawn with ``cancel_renewal`` and runs as planned without.
+
+    A member's exit calls ``cancel_subscription`` directly: it ends every
+    subscription and draft of the member itself and has an email of its own."""
     # Locked before the check, so of two cancels at once only one emails; all of
     # the member's, as the additional shares can end with this one.
     lock_subscriptions(subscription.member_id)
@@ -94,12 +195,32 @@ def cancel_and_notify(
         effective_at=effective_at,
         reason=reason,
     )
-    send_subscription_cancelled_email(
+    _end_renewal(
         subscription,
-        ended_with_it=Subscription.objects.filter(
+        cancelled_by=cancelled_by,
+        effective_at=effective_at,
+        reason=reason,
+        withdraw_confirmed=cancel_renewal,
+    )
+    _delete_additional_renewals_without_base(
+        subscription,
+        cancelled_by=cancelled_by,
+        effective_at=effective_at,
+        reason=reason,
+    )
+    # A renewal that never starts says nothing new beside the term before it,
+    # which the email already names.
+    ended_with_it = (
+        Subscription.objects.filter(
             pk__in=running_additional_ids, cancelled_at__isnull=False
         )
+        .exclude(
+            previous_subscription__in=[subscription.pk, *running_additional_ids],
+            previous_subscription__cancelled_at__isnull=False,
+            cancelled_effective_at__lt=F("valid_from"),
+        )
         .select_related("share_type_variation__share_type")
-        .order_by("valid_from", "pk"),
+        .order_by("valid_from", "pk")
     )
+    send_subscription_cancelled_email(subscription, ended_with_it=ended_with_it)
     return subscription

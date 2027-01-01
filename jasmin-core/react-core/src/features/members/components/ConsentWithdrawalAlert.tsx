@@ -38,7 +38,7 @@ export default function ConsentWithdrawalAlert({ member }: { member: Member }) {
             queryKey: getCommissioningMembersListQueryKey(),
           });
         },
-        onError: (error) => notify.error(getErrorMessage(error)),
+        onError: (error) => notify.error(getErrorMessage(error, t("common.action_failed"))),
       },
     });
 

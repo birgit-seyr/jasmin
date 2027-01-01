@@ -365,11 +365,11 @@ STATION_FULL = "station_full"
 
 def _renewal_business_errors() -> tuple[type[Exception], ...]:
     """The exception types a per-row renewal is EXPECTED to raise (no covering
-    variation, the carried-over station-day not reaching the new term, a
-    validation failure, or the one-renewal-per-predecessor unique constraint
-    losing a race). Callers catch exactly these and let everything else — lost
-    DB connections, genuine bugs — propagate rather than masking an outage as N
-    benign row failures."""
+    variation, the carried-over station-day not reaching the new term, the
+    batch's common end before the row's new start, a validation failure, or the
+    one-renewal-per-predecessor unique constraint losing a race). Callers catch
+    exactly these and let everything else — lost DB connections, genuine bugs —
+    propagate rather than masking an outage as N benign row failures."""
     from django.core.exceptions import ValidationError as DjangoValidationError
     from django.db import IntegrityError
 
@@ -378,6 +378,7 @@ def _renewal_business_errors() -> tuple[type[Exception], ...]:
         RenewalPriceUnavailable,
         RenewalVariationUnavailable,
         SubscriptionDeliveryStationDayOutOfRange,
+        TimeBoundInvalidRange,
     )
 
     return (
@@ -388,6 +389,7 @@ def _renewal_business_errors() -> tuple[type[Exception], ...]:
         # so one broken chain doesn't abort the whole sweep/batch.
         RenewalChainNumberMissing,
         SubscriptionDeliveryStationDayOutOfRange,
+        TimeBoundInvalidRange,
         DjangoValidationError,
         IntegrityError,
     )
@@ -521,9 +523,10 @@ def bulk_renew(
     same per-subscription logic + unconfirmed-draft output as the daily sweep.
 
     ``new_valid_until`` (from the modal) sets one common end date for every
-    renewal in the batch; when omitted each renewal keeps its predecessor's term
-    length. A row whose predecessor ends on/after that date can't renew to it
-    (``valid_until`` must exceed ``valid_from``) and is reported as failed.
+    renewal in the batch; when omitted each renewal ends by the farm's end rule
+    (season end or one year), and only without a rule keeps its predecessor's
+    term length. A row whose predecessor ends on/after that date can't renew to
+    it (``valid_until`` must exceed ``valid_from``) and is reported as failed.
 
     Returns ``{"created": int, "skipped": [...], "failed": [...],
     "without_slot": [...]}`` — the last lists created drafts whose station is

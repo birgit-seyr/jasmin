@@ -1,7 +1,8 @@
 """What ``Subscription.clean`` checks against the stored row: a confirmed
 subscription keeps its share type variation, and its term lies within that
 variation and is covered by its default delivery station day. A confirmed
-additional share is covered by confirmed base shares.
+additional share is covered by confirmed base shares, and a confirmed renewal
+of a base share continues a term that isn't cancelled.
 
 The window checks judge a new subscription, a confirm (which builds its
 deliveries), another variation or station day, an earlier start and a later
@@ -15,7 +16,11 @@ from __future__ import annotations
 import datetime
 from typing import TYPE_CHECKING
 
-from ..errors import SubscriptionOutsideShareTypeVariation, SubscriptionVariationLocked
+from ..errors import (
+    SubscriptionOutsideShareTypeVariation,
+    SubscriptionPredecessorCancelled,
+    SubscriptionVariationLocked,
+)
 from .additional_share_policy import assert_confirmed_base_covers
 from .subscription_service import SubscriptionService
 from .variation_windows import sides_outside_variation
@@ -50,6 +55,7 @@ def refuse_invalid_change(subscription: Subscription) -> None:
         _refuse_station_day_gap(subscription)
         if subscription.admin_confirmed:
             assert_confirmed_base_covers(subscription)
+            _refuse_cancelled_predecessor(subscription)
         return
 
     variation_changed = (
@@ -76,6 +82,31 @@ def refuse_invalid_change(subscription: Subscription) -> None:
     )
     if station_day_changed or starts_earlier or ends_later:
         _refuse_station_day_gap(subscription)
+
+
+def _refuse_cancelled_predecessor(subscription: Subscription) -> None:
+    """Refuse to confirm the renewal of a cancelled term.
+
+    Three renewals are let through. One the office moved to another member no
+    longer continues that term. One of an additional share is judged by its
+    bases alone. And a member's exit stamps all their drafts cancelled, which
+    the confirm of a departed member's subscription has its own rules for."""
+    from ..models import Subscription
+
+    if subscription.previous_subscription_id is None:
+        return
+    predecessor = Subscription.objects.filter(
+        pk=subscription.previous_subscription_id,
+        member_id=subscription.member_id,
+        cancelled_at__isnull=False,
+    ).first()
+    if (
+        predecessor is None
+        or subscription.member.cancelled_at is not None
+        or subscription.share_type_variation.share_type.is_additional_share_type
+    ):
+        return
+    raise SubscriptionPredecessorCancelled(predecessor=predecessor.renewal_display_id)
 
 
 def _later(date: datetime.date | None, than: datetime.date | None) -> bool:

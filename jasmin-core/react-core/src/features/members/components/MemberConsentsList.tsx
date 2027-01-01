@@ -80,7 +80,7 @@ const MemberConsentsList = ({ memberId }: MemberConsentsListProps) => {
         setRevokeReason("");
       },
       // The modal stays open until a revoke succeeds; a failure says why.
-      onError: (err) => notify.error(getErrorMessage(err)),
+      onError: (err) => notify.error(getErrorMessage(err, t("common.action_failed"))),
     },
   });
 

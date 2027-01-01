@@ -2,7 +2,7 @@
 first, and the tail of the subscription-cancellation paths.
 
 Both ``SubscriptionService.cancel_subscription`` (the Sunday-aligned office
-cancel) and the member-exit ``_force_end_subscription`` end a subscription by
+cancel) and ``_force_end_subscription`` end a subscription by
 dropping its future deliveries, recomputing the affected shares'
 stock/theoreticals, and re-planning charges. That block is byte-identical and
 touches money (charge re-planning) + stock correctness (recompute after

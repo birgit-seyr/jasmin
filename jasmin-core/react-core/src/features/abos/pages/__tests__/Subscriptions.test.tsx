@@ -188,11 +188,17 @@ vi.mock("@features/abos/modals/CancelSubscriptionModal", () => ({
   CancelSubscriptionModal: ({
     open,
     subscription,
+    renewal,
   }: {
     open: boolean;
     subscription: SubscriptionRecord | null;
+    renewal: SubscriptionRecord | null;
   }) =>
-    open ? <div data-testid="cancel-modal">{subscription?.id}</div> : null,
+    open ? (
+      <div data-testid="cancel-modal" data-renewal={renewal?.id ?? "none"}>
+        {subscription?.id}
+      </div>
+    ) : null,
 }));
 
 vi.mock("@features/abos/modals/AdminConfirmationModalSubscriptions", () => ({
@@ -501,6 +507,46 @@ describe("Subscriptions", () => {
     act(() => columnArgs().onCancel(subscription({ id: "s-7" })));
 
     expect(screen.getByTestId("cancel-modal")).toHaveTextContent("s-7");
+  });
+
+  it("hands the cancel modal the row's renewal", () => {
+    const term = subscription({ id: "s-7" });
+    state.rows = [
+      term,
+      subscription({ id: "other", previous_subscription: "s-6" }),
+      subscription({ id: "s-8", previous_subscription: "s-7" }),
+    ];
+    renderPage();
+
+    act(() => columnArgs().onCancel(term));
+
+    expect(screen.getByTestId("cancel-modal")).toHaveAttribute(
+      "data-renewal",
+      "s-8",
+    );
+  });
+
+  it.each([
+    ["cancelled", { cancelled_at: "2026-11-02T10:00:00Z" }],
+    [
+      "rejected",
+      { admin_confirmed: false, admin_rejected_at: "2026-11-02T10:00:00Z" },
+    ],
+    ["another member's", { member: "m2" }],
+  ])("leaves out a renewal that is %s", (_, overrides) => {
+    const term = subscription({ id: "s-7" });
+    state.rows = [
+      term,
+      subscription({ id: "s-8", previous_subscription: "s-7", ...overrides }),
+    ];
+    renderPage();
+
+    act(() => columnArgs().onCancel(term));
+
+    expect(screen.getByTestId("cancel-modal")).toHaveAttribute(
+      "data-renewal",
+      "none",
+    );
   });
 
   it("shows an active mandate's details and lets the office edit it", async () => {

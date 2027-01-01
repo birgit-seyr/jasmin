@@ -13,9 +13,6 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Badge, Button, Space } from "antd";
 import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-// Imported directly from its source module (not the ``modals`` barrel) to
-// avoid a Rollup chunk cycle: the barrel re-exports this modal while the
-// modal transitively depends back on the barrel (via the ``hooks`` barrel).
 import { useAdminConfirmationModalMembers } from "@features/members/hooks/modals/useAdminConfirmationModalMembers";
 import { useRejectMemberModal } from "@features/members/hooks/modals/useRejectMemberModal";
 import { CoopSharesModal, MemberEmailsModal } from "@features/members/modals";

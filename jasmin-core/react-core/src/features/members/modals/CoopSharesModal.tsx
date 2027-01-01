@@ -42,7 +42,12 @@ import {
   useNumberFormat,
   useTenant,
 } from "@hooks/index";
-import { ExplainerText, ToolTipIcon } from "@shared/ui";
+import {
+  ExplainerText,
+  LoadFailedAlert,
+  LoadingState,
+  ToolTipIcon,
+} from "@shared/ui";
 
 /**
  * A coop-share row as it flows through this modal's EditableTable: the full
@@ -86,6 +91,9 @@ const boundsApplyTo = (member: {
   departed: boolean;
 }): boolean => member.adminConfirmed && !member.isTrial && !member.departed;
 
+const sumOfShares = (rows: CoopShareRecord[]): number =>
+  rows.reduce((sum, row) => sum + (Number(row.amount_of_coop_shares) || 0), 0);
+
 /**
  * The member's live total once ``amount`` is saved on ``row``. Cancelled
  * shares count 0 — this row too — as in the backend's check.
@@ -95,10 +103,56 @@ function liveTotalAfterSave(
   row: CoopShareRecord,
   amount: unknown,
 ): number {
-  const others = rows
-    .filter((other) => other.id !== row.id && !other.cancelled_at)
-    .reduce((sum, other) => sum + (Number(other.amount_of_coop_shares) || 0), 0);
+  const others = sumOfShares(
+    rows.filter((other) => other.id !== row.id && !other.cancelled_at),
+  );
   return others + (row.cancelled_at ? 0 : Number(amount) || 0);
+}
+
+function rangeAlertType(
+  total: number,
+  minShares: number | null,
+  maxShares: number | null,
+): "success" | "warning" | "error" {
+  if (minShares != null && total < minShares) return "warning";
+  return maxShares != null && total > maxShares ? "error" : "success";
+}
+
+/** The transfer button stays visible; when it can't be used, a short text
+ *  beside it says why. */
+function TransferAction({
+  disabledReason,
+  onOpen,
+}: {
+  disabledReason: string | null;
+  onOpen: () => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <div className="coop-shares-modal-actions">
+      {disabledReason && (
+        <span
+          id="coop-share-transfer-disabled-reason"
+          className="coop-shares-modal-actions-reason"
+        >
+          {disabledReason}
+        </span>
+      )}
+      <span>
+        <Button
+          icon={<TransferIcon />}
+          onClick={onOpen}
+          disabled={disabledReason != null}
+          aria-describedby={
+            disabledReason ? "coop-share-transfer-disabled-reason" : undefined
+          }
+        >
+          {t("members.transfer_coop_shares")}
+        </Button>
+        <ToolTipIcon title={t("members.transfer_button_help")} />
+      </span>
+    </div>
+  );
 }
 
 export default function CoopSharesModal({
@@ -174,10 +228,17 @@ export default function CoopSharesModal({
     [memberId],
   );
 
-  const { data: rawData, isFetching } = useCommissioningCoopSharesList(
-    listParams,
-    { query: { enabled: open && memberId != null } },
-  );
+  const {
+    data: rawData,
+    isFetching,
+    isLoading,
+    isError,
+    isLoadingError,
+    refetch,
+  } = useCommissioningCoopSharesList(listParams, {
+    query: { enabled: open && memberId != null },
+  });
+  const retryLoad = () => void refetch();
   // ONE directional boundary cast: the generated ``CoopShare`` rows lack the
   // table-only ``key`` / index-signature surface EditableTable requires.
   const data = useMemo<CoopShareRecord[]>(
@@ -438,14 +499,9 @@ export default function CoopSharesModal({
   // both the header banner and the "remaining headroom" hint.
   const currentTotal = useMemo(
     () =>
-      data
-        // Exclude cancelled (divested) shares so the banner total + range alert
-        // match live equity (the enforced backend invariant).
-        .filter((row) => !row.cancelled_at)
-        .reduce(
-          (sum, row) => sum + (Number(row.amount_of_coop_shares) || 0),
-          0,
-        ),
+      // Exclude cancelled (divested) shares so the banner total + range alert
+      // match live equity (the enforced backend invariant).
+      sumOfShares(data.filter((row) => !row.cancelled_at)),
     [data],
   );
 
@@ -454,30 +510,22 @@ export default function CoopSharesModal({
   // transfer date.
   const transferableTotal = useMemo(
     () =>
-      data
-        .filter(
+      sumOfShares(
+        data.filter(
           (row) => row.admin_confirmed && row.paid_at && !row.cancelled_at,
-        )
-        .reduce(
-          (sum, row) => sum + (Number(row.amount_of_coop_shares) || 0),
-          0,
         ),
+      ),
     [data],
   );
   // What the member keeps after a transfer is counted from confirmed rows only,
   // paid or not, as the backend does.
   const confirmedTotal = useMemo(
     () =>
-      data
-        .filter((row) => row.admin_confirmed && !row.cancelled_at)
-        .reduce(
-          (sum, row) => sum + (Number(row.amount_of_coop_shares) || 0),
-          0,
-        ),
+      sumOfShares(
+        data.filter((row) => row.admin_confirmed && !row.cancelled_at),
+      ),
     [data],
   );
-  // The transfer button stays visible; when it can't be used, a tooltip and a
-  // short text next to it say why.
   const transferDisabledReason = !isOffice
     ? t("members.transfer_disabled_office_only")
     : memberCancelled
@@ -496,14 +544,6 @@ export default function CoopSharesModal({
     },
     [onClose],
   );
-
-  const rangeAlertType: "success" | "warning" | "error" = boundsApply
-    ? minShares != null && currentTotal < minShares
-      ? "warning"
-      : maxShares != null && currentTotal > maxShares
-        ? "error"
-        : "success"
-    : "success";
 
   return (
     <Modal
@@ -532,11 +572,14 @@ export default function CoopSharesModal({
           })}
         />
       ) : (
+        // Without the rows the total would read 0.
+        !isLoading &&
+        !isLoadingError &&
         boundsApply &&
         (minShares != null || maxShares != null) && (
           <Alert
             className="mb-12"
-            type={rangeAlertType}
+            type={rangeAlertType(currentTotal, minShares, maxShares)}
             showIcon
             title={
               <span>
@@ -552,66 +595,55 @@ export default function CoopSharesModal({
         )
       )}
 
-      {pendingConfirmationCount > 0 && (
-        <Alert
-          className="mb-12"
-          type="warning"
-          showIcon
-          title={t("members.coop_shares_awaiting_confirmation", {
-            count: pendingConfirmationCount,
-          })}
-        />
+      {isLoading ? (
+        <LoadingState />
+      ) : isLoadingError ? (
+        <LoadFailedAlert onRetry={retryLoad} />
+      ) : (
+        <>
+          {pendingConfirmationCount > 0 && (
+            <Alert
+              className="mb-12"
+              type="warning"
+              showIcon
+              title={t("members.coop_shares_awaiting_confirmation", {
+                count: pendingConfirmationCount,
+              })}
+            />
+          )}
+
+          <TransferAction
+            disabledReason={transferDisabledReason}
+            onOpen={() => setTransferOpen(true)}
+          />
+
+          <EditableTable
+            columns={columns}
+            // Mutations refresh via the ``onSaveSuccess``/``onDeleteSuccess``
+            // invalidation.
+            apiFunctions={wrapApiFunctions<CoopShare & TableRecord>({
+              create: (payload) => commissioningCoopSharesCreate(payload),
+              update: (id, payload) =>
+                commissioningCoopSharesPartialUpdate(id, payload),
+              delete: (id) => commissioningCoopSharesDestroy(id),
+            })}
+            focusIndex="amount_of_coop_shares"
+            initialData={data}
+            onSaveSuccess={onSaveSuccess}
+            onDeleteSuccess={onDeleteSuccess}
+            loading={isFetching}
+            loadError={isError}
+            onRetry={retryLoad}
+            customEdit={customEdit}
+            customSave={customSave}
+            permissions={permissions}
+          />
+
+          <ExplainerText>
+            {t("explainers.coop_shares")}
+          </ExplainerText>
+        </>
       )}
-
-      <div className="coop-shares-modal-actions">
-        {transferDisabledReason && (
-          <span
-            id="coop-share-transfer-disabled-reason"
-            className="coop-shares-modal-actions-reason"
-          >
-            {transferDisabledReason}
-          </span>
-        )}
-        <span>
-          <Button
-            icon={<TransferIcon />}
-            onClick={() => setTransferOpen(true)}
-            disabled={transferDisabledReason != null}
-            aria-describedby={
-              transferDisabledReason
-                ? "coop-share-transfer-disabled-reason"
-                : undefined
-            }
-          >
-            {t("members.transfer_coop_shares")}
-          </Button>
-          <ToolTipIcon title={t("members.transfer_button_help")} />
-        </span>
-      </div>
-
-      <EditableTable
-        columns={columns}
-        // Mutations refresh via the ``onSaveSuccess``/``onDeleteSuccess``
-        // invalidation.
-        apiFunctions={wrapApiFunctions<CoopShare & TableRecord>({
-          create: (payload) => commissioningCoopSharesCreate(payload),
-          update: (id, payload) =>
-            commissioningCoopSharesPartialUpdate(id, payload),
-          delete: (id) => commissioningCoopSharesDestroy(id),
-        })}
-        focusIndex="amount_of_coop_shares"
-        initialData={data}
-        onSaveSuccess={onSaveSuccess}
-        onDeleteSuccess={onDeleteSuccess}
-        loading={isFetching}
-        customEdit={customEdit}
-        customSave={customSave}
-        permissions={permissions}
-      />
-
-      <ExplainerText>
-        {t("explainers.coop_shares")}
-      </ExplainerText>
 
       <AdminConfirmationModalCoopShares
         open={confirmRecord != null}

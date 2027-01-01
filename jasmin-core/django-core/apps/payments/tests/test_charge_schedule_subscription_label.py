@@ -19,7 +19,7 @@ from apps.payments.serializers import ChargeScheduleSerializer
 class TestSubscriptionLabel:
     @pytest.mark.parametrize(
         ("size_name", "label"),
-        [("", "Gemüse - XL"), ("Familienkiste", "Gemüse - Familienkiste")],
+        [("", "Gemüse XL"), ("Familienkiste", "Gemüse Familienkiste")],
     )
     def test_names_the_size(self, tenant, size_name, label):
         subscription = SubscriptionFactory(
