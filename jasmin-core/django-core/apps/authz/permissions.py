@@ -177,6 +177,10 @@ class IsOfficeOrCustomer(HasAnyRole):
 # ``write_permission``. Both default to ``IsAuthenticated``. Any classes set on
 # the parent (via ``permission_classes``) are layered on top.
 #
+# ``create_permission`` gives ``create`` a gate of its own, for a list whose
+# rows a role may add but not change or delete; unset, ``create`` takes
+# ``write_permission``.
+#
 # ``public_read_actions`` names actions that are open to *anyone* (anonymous
 # and authenticated, no role check) — for content the public needs before
 # login, such as the registration wizard fetching ``ConsentDocument`` text. It
@@ -193,6 +197,7 @@ class IsOfficeOrCustomer(HasAnyRole):
 class RolePermissionsMixin:
     read_permission: type[BasePermission] | None = None
     write_permission: type[BasePermission] | None = None
+    create_permission: type[BasePermission] | None = None
     public_read_actions: frozenset[str] = frozenset()
     # Action names to route through ``read_permission`` instead of
     # ``write_permission``. A custom ``@action`` takes the write gate even when
@@ -229,8 +234,12 @@ class RolePermissionsMixin:
             return [AllowAny()]
 
         base = super().get_permissions()
-        is_read = action in self._READ_ACTIONS or action in self.read_actions
-        chosen = self.read_permission if is_read else self.write_permission
+        if action in self._READ_ACTIONS or action in self.read_actions:
+            chosen = self.read_permission
+        elif action == "create" and self.create_permission:
+            chosen = self.create_permission
+        else:
+            chosen = self.write_permission
         return base + ([chosen()] if chosen else [])
 
     def get_throttles(self):

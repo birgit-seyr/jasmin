@@ -867,7 +867,7 @@ describe("ListCrates exports", () => {
 // ── Roles ───────────────────────────────────────────────────────────────────
 
 describe("ListCrates roles", () => {
-  it.each(["office", "management", "admin", "staff", "gardener"])("lets the %s add, edit and delete crates", async (role) => {
+  it.each(["office", "management", "admin"])("lets the %s add, edit and delete crates", async (role) => {
     auth.roles = [role];
     await renderLoaded();
 
@@ -875,6 +875,25 @@ describe("ListCrates roles", () => {
     expect(rowButton("Half crate", "table.edit")).toBeEnabled();
     expect(deleteButton("Half crate")).toBeEnabled();
     expect(rowButton("Euro crate", "table.edit")).toBeEnabled();
+  });
+
+  it.each(["staff", "gardener"])("lets the %s add a crate, but not change, deactivate or delete one", async (role) => {
+    auth.roles = [role];
+    const { user } = await renderLoaded();
+
+    expect(rowButton("Half crate", "table.edit")).toBeDisabled();
+    expect(deleteButton("Half crate")).not.toBeInTheDocument();
+    await user.click(screen.getByText("Half crate"));
+    expect(screen.queryByRole("button", { name: "table.save" })).not.toBeInTheDocument();
+
+    await startNewRow(user);
+    await typeInto(user, NAME, "Pallet box");
+    await saveRow(user);
+
+    await createdOnce();
+    const pallet = await waitFor(() => rowOf("Pallet box"));
+    expect(within(pallet).getByRole("button", { name: "table.edit" })).toBeDisabled();
+    expect(api.updateCrate).not.toHaveBeenCalled();
   });
 
   it.each(["management", "admin"])("offers the prices and the price export to the %s, like the office", async (role) => {

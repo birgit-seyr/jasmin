@@ -663,7 +663,7 @@ describe("ListExtraArticles exports and import", () => {
 });
 
 describe("ListExtraArticles roles", () => {
-  it.each(["office", "management", "admin", "gardener", "staff"])("lets the %s add, edit and delete extras", async (role) => {
+  it.each(["office", "management", "admin"])("lets the %s add, edit and delete extras", async (role) => {
     auth.roles = [role];
     await renderLoaded();
 
@@ -671,6 +671,15 @@ describe("ListExtraArticles roles", () => {
     expect(rowButton("Jute bag", "table.edit")).toBeEnabled();
     expect(rowButton("Jute bag", "table.delete")).toBeEnabled();
     expect(rowButton("Gardening course", "table.edit")).toBeEnabled();
+  });
+
+  it.each(["gardener", "staff"])("lets the %s add extras, but not change or delete one", async (role) => {
+    auth.roles = [role];
+    await renderLoaded();
+
+    expect(addButton()).toBeEnabled();
+    expect(rowButton("Jute bag", "table.edit")).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "table.delete" })).not.toBeInTheDocument();
   });
 
   it.each(["management", "admin"])("offers the prices and the exports to the %s, like the office", async (role) => {

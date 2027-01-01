@@ -167,8 +167,11 @@ class ShareArticleViewSet(
     - Price information
     """
 
+    # The crew adds an article it is missing while documenting; changing,
+    # deactivating and deleting are the office's.
     read_permission = IsStaff
-    write_permission = IsStaff
+    create_permission = IsStaff
+    write_permission = IsOffice
     serializer_class = ShareArticleSerializer
     not_deletable_error = ShareArticleInUse
     pagination_class = OptionalLimitOffsetPagination
@@ -592,8 +595,10 @@ class CrateViewSet(
     ViewSet for managing crates (containers for delivery).
     """
 
+    # As with the articles: the crew adds crates, the office maintains them.
     read_permission = IsStaff
-    write_permission = IsStaff
+    create_permission = IsStaff
+    write_permission = IsOffice
     serializer_class = CrateSerializer
     not_deletable_error = CrateInUse
 

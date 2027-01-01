@@ -19,7 +19,7 @@ import ListCsvExport from "@features/commissioning/components/ListCsvExport";
 import {
   EditableTable,
   type CrudResource,
-  permissionsWithDeletable,
+  permissionsToAddOrManage,
   useCrudListPage,
 } from "@shared/tables";
 import type { TableRecord } from "@shared/tables/BasicEditableTable/types";
@@ -58,8 +58,8 @@ export default function ListCrates() {
   const canManagePrices =
     isOffice && Boolean(getSetting("sells_to_resellers", true));
   const permissions = useMemo(
-    () => permissionsWithDeletable(canEdit),
-    [canEdit],
+    () => permissionsToAddOrManage(canEdit, isOffice),
+    [canEdit, isOffice],
   );
 
   const [modalVisible, setModalVisible] = useState(false);

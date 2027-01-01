@@ -38,3 +38,17 @@ export const permissionsWithDeletable = (
   ...gatedByPermission(condition),
   canDeleteRecord: isUnprotectedRow,
 });
+
+// `permissionsWithDeletable` for a list whose rows a role may add without
+// changing or deleting them: `canAdd` opens new rows only, `canManage` the
+// stored ones. `canEdit` follows `canAdd`, as the new row is filled in place.
+export const permissionsToAddOrManage = (
+  canAdd: boolean,
+  canManage: boolean,
+): TablePermissions => ({
+  canAdd,
+  canEdit: canAdd || canManage,
+  canDelete: canManage,
+  canEditRecord: (record) => canManage || isNewRow(record),
+  canDeleteRecord: isUnprotectedRow,
+});

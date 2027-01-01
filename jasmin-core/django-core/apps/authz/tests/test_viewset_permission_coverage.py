@@ -141,6 +141,7 @@ _EXPECTED_VIEW_MODULES = frozenset(
         "apps.notifications.viewsets",
         "apps.payments.views",
         "apps.payments.viewsets",
+        "apps.shared.super_admin.ops_checklist_viewsets",
         "apps.shared.super_admin.views",
         "apps.shared.super_admin.views.auth_views",
         "apps.shared.super_admin.views.authentication",

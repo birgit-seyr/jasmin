@@ -22,7 +22,7 @@ import ListCsvExport from "@features/commissioning/components/ListCsvExport";
 import {
   EditableTable,
   type CrudResource,
-  permissionsWithDeletable,
+  permissionsToAddOrManage,
   useCrudListPage,
 } from "@shared/tables";
 import type { TableRecord } from "@shared/tables/BasicEditableTable/types";
@@ -59,11 +59,11 @@ const extraArticlesResource: CrudResource<ShareArticleRow> = {
 
 export default function ListExtraArticles() {
   const { t } = useTranslation();
-  const { canEdit, isOffice: canManagePrices } = useRoles();
+  const { canEdit, isOffice } = useRoles();
   const { getSetting } = useTenant();
   const permissions = useMemo(
-    () => permissionsWithDeletable(canEdit),
-    [canEdit],
+    () => permissionsToAddOrManage(canEdit, isOffice),
+    [canEdit, isOffice],
   );
   const uploadAllowed =
     (getSetting("allow_upload_for_data_lists", false) as boolean) === true;
@@ -95,9 +95,7 @@ export default function ListExtraArticles() {
 
   const priceColumn = useShareArticlePriceColumn(handleOpenModal);
   // The prices are the office's to manage, so only the office gets the button.
-  const columns = useExtraArticleListColumns(
-    canManagePrices ? priceColumn : null,
-  );
+  const columns = useExtraArticleListColumns(isOffice ? priceColumn : null);
 
   return (
     <div>
@@ -106,7 +104,7 @@ export default function ListExtraArticles() {
         subtitle={t("commissioning.extra_articles_description")}
         actions={
           <>
-            {canManagePrices && (
+            {isOffice && (
               <Button
                 className="download-button"
                 icon={<DownloadIcon />}

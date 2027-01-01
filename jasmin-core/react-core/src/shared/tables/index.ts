@@ -11,6 +11,7 @@ export {
   gatedByPermissionOnlyEdit,
   gatedByPermission,
   isUnprotectedRow,
+  permissionsToAddOrManage,
   permissionsWithDeletable,
 } from './tablePermissions';
 export { SUMMARY_ROW_STYLE } from './summaryRowStyle';

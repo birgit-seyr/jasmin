@@ -646,16 +646,24 @@ describe("ListShareArticles exports and import", () => {
 });
 
 describe("ListShareArticles roles", () => {
-  it.each([
-    ["office", 3], ["management", 3], ["admin", 3], ["gardener", 0], ["staff", 0],
-  ])("lets the %s add, edit and delete articles, offering %i exports", async (role, exports) => {
+  it.each(["office", "management", "admin"])("lets the %s add, edit, delete and export articles", async (role) => {
     auth.roles = [role];
     await renderLoaded();
 
     expect(addButton()).toBeEnabled();
     expect(rowButton("Forest honey", "table.edit")).toBeEnabled();
     expect(rowButton("Forest honey", "table.delete")).toBeEnabled();
-    expect(screen.queryAllByRole("button", { name: EXPORTS })).toHaveLength(exports);
+    expect(screen.getAllByRole("button", { name: EXPORTS })).toHaveLength(3);
+  });
+
+  it.each(["gardener", "staff"])("lets the %s add articles, but not change, delete or export them", async (role) => {
+    auth.roles = [role];
+    await renderLoaded();
+
+    expect(addButton()).toBeEnabled();
+    expect(rowButton("Forest honey", "table.edit")).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "table.delete" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: EXPORTS })).not.toBeInTheDocument();
   });
 
   it("shows the articles read-only to a login without an internal role", async () => {

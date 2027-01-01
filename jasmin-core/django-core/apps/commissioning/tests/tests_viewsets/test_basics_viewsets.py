@@ -59,7 +59,6 @@ class TestSeasonViewSet:
             {
                 "valid_from": "2027-01-04",
                 "valid_until": "2027-06-27",
-                "weeks_without_delivery": [],
             },
             format="json",
         )
@@ -157,11 +156,12 @@ class TestShareArticleViewSet:
         assert len(resp.data) >= 1
 
     def test_filter_is_active(self, api_client, tenant):
-        ShareArticleFactory(is_active=True)
-        ShareArticleFactory(is_active=False)
+        active = ShareArticleFactory(is_active=True)
+        inactive = ShareArticleFactory(is_active=False)
         resp = api_client.get(self.URL, {"is_active": "true"})
-        for item in resp.data:
-            assert item["is_active"] is True
+        ids = {row["id"] for row in resp.data}
+        assert str(active.id) in ids
+        assert str(inactive.id) not in ids
 
     def test_is_harvest_share_article_false_does_not_filter(self, api_client, tenant):
         """Flag, not a value filter: ``=true`` narrows to the complexly-planned

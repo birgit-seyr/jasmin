@@ -322,14 +322,13 @@ class TestCrateNetPriceViewSet:
         assert row["can_be_deleted"] is True
 
     def test_filter_by_crate(self, api_client, tenant):
-        c1 = CrateFactory()
-        c2 = CrateFactory()
-        CrateNetPriceFactory(crate=c1)
-        CrateNetPriceFactory(crate=c2)
-        resp = api_client.get(URL_CRATE_NET_PRICE, {"crate": str(c1.id)})
+        price = CrateNetPriceFactory(crate=CrateFactory())
+        other = CrateNetPriceFactory(crate=CrateFactory())
+        resp = api_client.get(URL_CRATE_NET_PRICE, {"crate": str(price.crate_id)})
         assert resp.status_code == status.HTTP_200_OK
-        # All returned rows must be for c1 only.
-        assert all(row.get("crate") == str(c1.id) for row in resp.data)
+        ids = {row["id"] for row in resp.data}
+        assert str(price.id) in ids
+        assert str(other.id) not in ids
 
     def test_filter_current_returns_only_open_ended_rows(self, api_client, tenant):
         """``?current=true`` filters to rows with ``valid_until IS NULL`` —

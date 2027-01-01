@@ -23,7 +23,7 @@ import ListCsvExport from "@features/commissioning/components/ListCsvExport";
 import {
   EditableTable,
   type CrudResource,
-  permissionsWithDeletable,
+  permissionsToAddOrManage,
   useCrudListPage,
   isNewRow,
 } from "@shared/tables";
@@ -53,7 +53,7 @@ const shareArticlesResource: CrudResource<ShareArticleRow> = {
 export default function ListShareArticles() {
   const { t } = useTranslation();
   const { getSetting } = useTenant();
-  const { canEdit, isOffice: canManagePrices } = useRoles();
+  const { canEdit, isOffice } = useRoles();
   const { enabled: organicGateEnabled } = useOrganicGate();
 
   const [modalVisible, setModalVisible] = useState(false);
@@ -67,8 +67,8 @@ export default function ListShareArticles() {
     useState(false);
 
   const permissions = useMemo(
-    () => permissionsWithDeletable(canEdit),
-    [canEdit],
+    () => permissionsToAddOrManage(canEdit, isOffice),
+    [canEdit, isOffice],
   );
 
   const list = useCrudListPage<ShareArticleRow>({
@@ -102,7 +102,7 @@ export default function ListShareArticles() {
 
   const priceColumn = useShareArticlePriceColumn(handleOpenModal);
   // The prices are the office's to manage, so only the office gets the button.
-  const priceModalColumn = canManagePrices ? priceColumn : null;
+  const priceModalColumn = isOffice ? priceColumn : null;
 
   const { columns, customSave, visibleShareOptions } = useShareArticleEditing({
     activeFilter,
@@ -157,7 +157,7 @@ export default function ListShareArticles() {
         title={t("commissioning.share_articles")}
         subtitle={t("commissioning.share_articles_description")}
         actions={
-          canManagePrices && (
+          isOffice && (
             <>
               <Button
                 className="download-button"
