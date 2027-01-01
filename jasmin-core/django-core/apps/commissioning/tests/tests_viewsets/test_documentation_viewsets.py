@@ -1407,6 +1407,21 @@ class TestAddAdditionalTheoreticalAmount:
         assert resp.status_code == status.HTTP_404_NOT_FOUND
         assert resp.data["code"] == "share_article.not_found"
 
+    def test_a_purchase_from_an_unknown_supplier_is_refused(self, api_client, tenant):
+        StorageFactory(is_short_term_harvest_storage=True)
+        article = ShareArticleFactory(is_purchased=True)
+
+        resp = api_client.post(
+            URL_DS_ADD_ADDITIONAL,
+            self._payload(article, model="purchase", seller="no-such-reseller"),
+            format="json",
+        )
+
+        assert resp.status_code == status.HTTP_404_NOT_FOUND
+        assert resp.data["code"] == "reseller.not_found"
+        for written in (AdditionalTheoreticalPurchase, Purchase, MovementShareArticle):
+            assert not written.objects.filter(share_article=article).exists()
+
 
 def _update_additional_url(pk: str) -> str:
     return reverse(
@@ -1529,6 +1544,22 @@ class TestUpdateAdditionalTheoreticalAmount:
         assert resp.status_code == status.HTTP_200_OK, resp.data
         additional, _, _ = self._written(purchase)
         assert additional == [(ENTRY_YEAR, ENTRY_WEEK, Decimal("4.00"), "edited")]
+
+    def test_an_update_of_the_amount_alone_keeps_the_amount_per_pu(
+        self, api_client, tenant
+    ):
+        purchase = self._entry(api_client)
+
+        resp = api_client.patch(
+            _update_additional_url(purchase.id),
+            {"model": "purchase", "amount": "4.00"},
+            format="json",
+        )
+
+        assert resp.status_code == status.HTTP_200_OK, resp.data
+        additional, amount_per_pu, _ = self._written(purchase)
+        assert additional == [(ENTRY_YEAR, ENTRY_WEEK, Decimal("4.00"), "next")]
+        assert amount_per_pu == Decimal("1.5")
 
 
 @pytest.mark.django_db

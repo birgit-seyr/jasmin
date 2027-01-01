@@ -16,6 +16,7 @@ from ..models import (
     SharesDeliveryDay,
     ShareTypeVariation,
 )
+from .sort_order import size_order_annotation
 
 
 def get_shares_delivery_day_from_day_number(
@@ -164,5 +165,6 @@ def get_active_share_type_variations(
     return (
         ShareTypeVariation.objects.filter(id__in=variation_ids)
         .select_related("share_type")
-        .order_by("share_type__name", "size")
+        .annotate(size_order=size_order_annotation())
+        .order_by("share_type__name", "sort_order", "size_order")
     )

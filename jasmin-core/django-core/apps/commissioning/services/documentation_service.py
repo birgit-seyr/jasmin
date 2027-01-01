@@ -6,7 +6,6 @@ from decimal import Decimal
 from typing import Any, TypeVar
 
 from django.db import models, transaction
-from django.db.models import Q, Sum
 
 from ..constants import PURCHASE_DAY
 from ..models import (
@@ -219,12 +218,11 @@ class GenericDocumentationService:
     def _movement_kwargs(instance: DocumentationModel) -> dict[str, Any]:
         """Return the common fields for creating a ``MovementShareArticle``.
 
-        For Harvest / Purchase with ``amount is not None`` the movement acts
-        as a *correction* against existing theoretical movements:
-          ``counted_amount`` = the actual number entered by the user
-          ``amount`` = counted_amount − Σ(theoretical movements for same dimension)
-        (``_create_movement`` then re-nets the day's corrections, so the day's
-        theoretical is subtracted from only one of them.)
+        For Harvest / Purchase on a harvest storage (short OR long term) the
+        movement is a *correction* of the day's theoretical movements:
+        ``counted_amount`` keeps the number entered, and ``amount`` starts at
+        it until the re-net in ``_create_movement`` subtracts the day's planned
+        amount.
 
         For Waste the amount is always negated and used directly.
         """
@@ -256,77 +254,10 @@ class GenericDocumentationService:
             base["amount"] = -abs(raw) if raw else 0
             return base
 
-        # Harvest / Purchase on a harvest storage (short OR long term) → correction
-        # mode (counted_amount anchors the actual; amount = counted − Σ theoretical)
+        base["amount"] = Decimal(str(instance.amount or 0))
         if GenericDocumentationService._carries_theoreticals(instance):
-            counted = Decimal(str(instance.amount))
-            base["counted_amount"] = counted
-
-            theoretical_sum = GenericDocumentationService._sum_theoretical(
-                share_article_id=str(instance.share_article_id),
-                unit=instance.unit,
-                size=instance.size,
-                storage_id=str(instance.storage_id),
-                movement_type=mtype,
-                up_to=base["date"],
-            )
-
-            base["amount"] = counted - theoretical_sum
-            return base
-
-        # Harvest / Purchase on a non-harvest storage → plain movement, no correction
-        raw = instance.amount or 0
-        base["amount"] = Decimal(str(raw))
+            base["counted_amount"] = base["amount"]
         return base
-
-    @staticmethod
-    def _sum_theoretical(
-        share_article_id: str,
-        unit: str | None,
-        size: str | None,
-        storage_id: str,
-        movement_type: str,
-        up_to,
-    ) -> Decimal:
-        """Sum all theoretical movement amounts for a dimension.
-
-        Must be called from inside a transaction. Acquires a Postgres
-        advisory lock keyed by the dimension tuple so concurrent
-        writers creating correction movements for the same
-        (share_article, unit, size, storage, movement_type) serialise.
-        Without the lock, two writers would both read the same
-        theoretical_sum, both subtract it from their counted amount,
-        and silently double-count the correction.
-
-        ``.select_for_update().aggregate(...)`` would not serialise them — FOR
-        UPDATE has no effect on aggregate queries.
-        """
-        from core.db_locks import acquire_advisory_xact_lock
-
-        lock_key = (
-            f"theoretical_sum:{share_article_id}:{unit or ''}:{size or ''}"
-            f":{storage_id or ''}:{movement_type}"
-        )
-        acquire_advisory_xact_lock(lock_key)
-
-        # Day-scoped: net only the theoretical(s) for the correction's OWN
-        # harvesting day (``date == up_to``), matching recalculate_actual_corrections.
-        # Theoretical + actual movements for a (year, week, day) dimension share
-        # the same noon datetime; a cumulative ``date__lte`` re-subtracts an
-        # earlier day's plan from every later day's correction.
-        q = Q(
-            share_article_id=share_article_id,
-            unit=unit,
-            size=size,
-            storage_id=storage_id,
-            movement_type=movement_type,
-            is_theoretical=True,
-            date=up_to,
-        )
-
-        return MovementShareArticle.objects.filter(q).aggregate(total=Sum("amount"))[
-            "total"
-        ] or Decimal("0")
 
     @staticmethod
     @transaction.atomic
@@ -347,8 +278,8 @@ class GenericDocumentationService:
         if movement.counted_amount is not None:
             from .theoretical_objects import recalculate_actual_corrections
 
-            # Another correction of the day may have carried its theoretical
-            # so far, and this one may take it over.
+            # Subtracts the day's planned amount from one of its corrections;
+            # this one may take it over from another.
             recalculate_actual_corrections([movement], collect_movements=corrected)
             movement.refresh_from_db(fields=["amount"])
         SnapshotService.cascade_for_movements([movement, *corrected])

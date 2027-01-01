@@ -113,12 +113,11 @@ def _correction_ref(share_article_id, unit, size, storage_id, movement_type):
 
 @pytest.mark.django_db
 def test_recalculate_actual_corrections_locks_theoretical_sum_sorted(tenant):
-    """``recalculate_actual_corrections`` must serialize with
-    the count-entry path by taking the SAME ``theoretical_sum:*`` xact lock, once
-    per dimension, in canonical (None-coerced) sorted order — so a recompute and a
-    count entry can't net against different theoretical sets (write-skew), and two
-    recomputes can't deadlock (AB/BA). The lock key is byte-for-byte the one
-    ``GenericDocumentationService._sum_theoretical`` builds."""
+    """``recalculate_actual_corrections``, which a recompute and a count entry
+    both net through, takes the ``theoretical_sum:*`` xact lock once per
+    dimension, in canonical (None-coerced) sorted order — so the two can't net
+    against different theoretical sets (write-skew), and two recomputes can't
+    deadlock (AB/BA)."""
     # Deliberately unsorted, with a None-bearing dimension and a duplicate.
     refs = [
         _correction_ref("art2", "KG", "M", "s1", "HARVEST"),

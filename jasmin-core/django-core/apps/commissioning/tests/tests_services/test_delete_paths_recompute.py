@@ -212,21 +212,6 @@ class TestDeletePathsRecompute:
         assert not ShareContent.objects.filter(id=sc.id).exists()
         _assert_stock(article, "8")
 
-    def test_deleting_a_share_content_leaves_the_real_harvest(self, tenant):
-        # The endpoint serves only finalized contents, so the delete is called
-        # directly.
-        from apps.commissioning.viewsets.share_planning_viewsets import (
-            ShareContentViewSet,
-        )
-
-        article, _forecast, sc = _build_harvest_share_content()
-        _document_eight(Harvest, article)
-
-        ShareContentViewSet().perform_destroy(sc)
-
-        assert not ShareContent.objects.filter(share_article=article).exists()
-        _assert_stock(article, "8")
-
 
 def _stock_lock_kinds(delete) -> list[str]:
     """The kinds of the stock locks ``delete`` takes, in order."""
@@ -291,14 +276,3 @@ class TestDeletePathsLockOrder:
                     )
                 )
             )
-
-    def test_deleting_a_share_content(self, tenant):
-        from apps.commissioning.viewsets.share_planning_viewsets import (
-            ShareContentViewSet,
-        )
-
-        _article, _forecast, sc = _build_harvest_share_content()
-
-        self._assert_in_order(
-            _stock_lock_kinds(lambda: ShareContentViewSet().perform_destroy(sc))
-        )

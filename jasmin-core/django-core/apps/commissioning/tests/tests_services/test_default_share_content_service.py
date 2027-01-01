@@ -136,6 +136,17 @@ class TestDetectWeekPattern:
         ) = DefaultShareContentService._detect_week_pattern([1, 4, 7], 1, 7)
         assert every_three
 
+    # ``weeks`` holds one entry per size and week.
+    @pytest.mark.parametrize("weeks", [[15], [16], [15, 15]])
+    def test_a_single_week_shows_no_pattern(self, weeks):
+        week = weeks[0]
+        pattern = DefaultShareContentService._detect_week_pattern(weeks, week, week)
+        assert pattern == (False, False, False)
+
+    def test_two_weeks_show_a_pattern(self):
+        pattern = DefaultShareContentService._detect_week_pattern([15, 18], 15, 18)
+        assert pattern == (False, False, True)
+
 
 # ---------------------------------------------------------------------------
 # _get_future_weeks  (pure — no DB)

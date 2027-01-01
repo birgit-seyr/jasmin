@@ -199,6 +199,9 @@ class DefaultShareContentService:
             (only_odd_weeks, only_even_weeks, only_every_three_weeks)
         """
         weeks_set = set(weeks)
+        # A single week fits every pattern, so it shows none.
+        if len(weeks_set) < 2:
+            return False, False, False
         allowed = None if running_weeks is None else running_weeks | weeks_set
 
         def expected(keep: Callable[[int], bool]) -> set[int]:
@@ -210,9 +213,7 @@ class DefaultShareContentService:
 
         only_odd = weeks_set == expected(lambda week: week % 2 != 0)
         only_even = weeks_set == expected(lambda week: week % 2 == 0)
-        only_every_three = len(weeks) >= 2 and weeks_set == expected(
-            lambda week: (week - range_1) % 3 == 0
-        )
+        only_every_three = weeks_set == expected(lambda week: (week - range_1) % 3 == 0)
 
         return only_odd, only_even, only_every_three
 

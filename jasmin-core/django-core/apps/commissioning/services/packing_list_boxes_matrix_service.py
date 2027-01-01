@@ -50,14 +50,18 @@ from typing import Any
 from django.db.models import QuerySet
 
 from ..models import ShareContent, ShareDelivery, ShareTypeVariation
-from ..models.choices import ShareTypeVariationSizeOptions
 from ..utils.delivery_utils import tour_station_ids
 from ..utils.iso_week_utils import saturday_of_iso_week
 from ..utils.packing_backups import BACKUP_COLUMNS, PackingBackups
 from ..utils.packing_divergence import record_amount
 from ..utils.packing_queries import packing_share_contents
 from ..utils.share_type_variation_amounts import VirtualComponents
-from ..utils.sort_order import alphabetical_key, create_share_article_sorter
+from ..utils.sort_order import (
+    alphabetical_key,
+    create_share_article_sorter,
+    share_type_ranks,
+    size_rank,
+)
 from .target_weights import TargetWeights, target_weights_in_week
 
 # (article_id, unit, size, variation_id) -> per-box amount
@@ -66,17 +70,6 @@ _AmountByCell = dict[tuple[str, str, str, str], Decimal]
 _ArticleMeta = dict[tuple[str, str, str], dict[str, Any]]
 # (base_variation_id | None, sorted add-on variation ids)
 _Signature = tuple["str | None", tuple[str, ...]]
-
-# Rank each ShareTypeVariationSizeOptions code by its declared order (XS < S < M < L < …) so a
-# size tie-break sorts naturally. ``size`` is a plain CharField — there is NO
-# ``size_order`` column on ShareTypeVariation — so the ordering is derived here.
-_SIZE_ORDER: dict[str, int] = {
-    choice: index for index, choice in enumerate(ShareTypeVariationSizeOptions.values)
-}
-
-
-def _size_rank(size: str | None) -> int:
-    return _SIZE_ORDER.get(size or "", 999)
 
 
 # One box in a member-group: the delivered variation + how many identical
@@ -809,7 +802,15 @@ class PackingListBoxesMatrixService:
     def _build_columns(
         cls, combinations: Counter, variation_by_id: dict[str, Any]
     ) -> list[dict[str, Any]]:
-        base_rank = cls._rank_base_share_types(combinations, variation_by_id)
+        base_variations = (
+            variation_by_id[base_variation_id]
+            for base_variation_id, _addon_ids in combinations
+            if base_variation_id is not None
+        )
+        base_rank = share_type_ranks(
+            (variation.share_type, variation.sort_order, size_rank(variation.size))
+            for variation in base_variations
+        )
         addon_rank = cls._rank_addon_share_types(combinations, variation_by_id)
 
         columns: list[dict[str, Any]] = []
@@ -822,7 +823,7 @@ class PackingListBoxesMatrixService:
                 key=lambda addon: (
                     addon["share_type_sort_index"],
                     addon["sort_order"],
-                    _size_rank(addon["size"]),
+                    size_rank(addon["size"]),
                 ),
             )
             if base_variation_id is None:
@@ -869,40 +870,12 @@ class PackingListBoxesMatrixService:
             key=lambda column: (
                 column["base_share_type_sort_index"],
                 column["base_sort_order"],
-                _size_rank(column["base_size"]),
+                size_rank(column["base_size"]),
                 len(column["add_ons"]),
                 column["key"],
             )
         )
         return columns
-
-    @staticmethod
-    def _rank_base_share_types(
-        combinations: Counter, variation_by_id: dict[str, Any]
-    ) -> dict[str, int]:
-        # ShareType has no sort field; rank base share types by their lightest
-        # base variation's sort_order, then name, for a stable group order.
-        share_types: dict[str, Any] = {}
-        min_sort: dict[str, int] = {}
-        for base_variation_id, _addon_ids in combinations:
-            if base_variation_id is None:
-                continue
-            variation = variation_by_id[base_variation_id]
-            share_type = variation.share_type
-            share_types[share_type.id] = share_type
-            min_sort[share_type.id] = min(
-                min_sort.get(share_type.id, variation.sort_order),
-                variation.sort_order,
-            )
-        ranked = sorted(
-            share_types.values(),
-            key=lambda st: (
-                min_sort[st.id],
-                alphabetical_key(st.name or ""),
-                str(st.id),
-            ),
-        )
-        return {st.id: index for index, st in enumerate(ranked)}
 
     @staticmethod
     def _rank_addon_share_types(

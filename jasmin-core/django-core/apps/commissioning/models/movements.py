@@ -93,8 +93,9 @@ def share_content_movement_q(share_contents) -> models.Q:
     """``Q`` matching every ``MovementShareArticle`` reachable from one or more
     ``ShareContent`` rows: the direct ``share_content`` half plus each
     ``theoretical_*`` half. Pass a single ``ShareContent`` instance OR an
-    iterable / queryset of them (an extra term — e.g. ForecastViewSet's
-    ``theoretical_harvest__forecast`` — can be OR-ed onto the result)."""
+    iterable / queryset of them (an extra term — e.g. the forecast
+    deletion's ``theoretical_harvest__forecast`` — can be OR-ed onto the
+    result)."""
     return _content_movement_q(share_contents, field_name="share_content")
 
 

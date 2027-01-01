@@ -14,8 +14,10 @@ from typing import Any, ClassVar
 
 from django.db.models import Model, Q, QuerySet
 
-from ..errors import CompositeIdInvalid, ShareContentError
-from ..models import ShareContent, ShareTypeVariation
+from core.db_locks import acquire_advisory_xact_lock
+
+from ..errors import CompositeIdInvalid, ShareContentAlreadyPlanned, ShareContentError
+from ..models import DefaultShareContent, ShareContent, ShareTypeVariation
 from ..models.choices import UnitOptions, VegetableSizeOptions
 from ..utils.composite_id_utils import parse_slot_id
 
@@ -49,6 +51,30 @@ def refuse_variations_outside(
             f"than {share_option}.",
             code="share_content.variation_outside_share_option",
             details={"variation_ids": outside, "share_option": share_option},
+        )
+
+
+def refuse_planned_long_term_slot(
+    *, year: int, share_article_id: str, unit: str, size: str, share_option: str
+) -> None:
+    """Refuse a new long-term row for a slot that has one in ``share_option``,
+    whatever its weeks: the grid shows a slot as one row, so two plans would
+    merge into it. Run it inside the transaction that creates the row, as the
+    lock that keeps a second create out lasts until that transaction ends."""
+    acquire_advisory_xact_lock(
+        f"default_share_content:{year}:{share_article_id}:{unit}:{size}"
+    )
+    planned = in_share_option(
+        DefaultShareContent.objects.filter(
+            year=year, share_article_id=share_article_id, unit=unit, size=size
+        ),
+        share_option,
+        variation="share_type_variation",
+    )
+    if planned.exists():
+        raise ShareContentAlreadyPlanned(
+            "This article already has a long-term plan in this unit and size. "
+            "Reload the page and change that row."
         )
 
 

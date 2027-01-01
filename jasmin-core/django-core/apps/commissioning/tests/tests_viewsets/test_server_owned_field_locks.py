@@ -25,7 +25,6 @@ from rest_framework import status
 from apps.commissioning.models import (
     DeliveryNoteContent,
     InvoiceResellerContent,
-    ShareContent,
     ShareDelivery,
 )
 from apps.commissioning.tests.factories import (
@@ -40,7 +39,6 @@ from apps.commissioning.tests.factories import (
     OrderContentFactory,
     ResellerFactory,
     ShareArticleFactory,
-    ShareContentFactory,
     ShareFactory,
     SharesDeliveryDayFactory,
     ShareTypeVariationFactory,
@@ -270,62 +268,6 @@ class TestInvoiceRecipientSnapshotLock:
         invoice.refresh_from_db()
         assert invoice.note == "edited"
         assert invoice.recipient_snapshot is None
-
-
-# ---------------------------------------------------------------------------
-# Share contents
-# ---------------------------------------------------------------------------
-@pytest.mark.django_db
-class TestShareContentLocks:
-    def test_patch_cannot_unfinalize_or_rewrite_authorship(self, api_client, tenant):
-        share_content = ShareContentFactory(is_finalized=True)
-        original_created_at = share_content.created_at
-        other_user = JasminUserFactory()
-
-        with mock.patch("apps.commissioning.services.recompute.recompute_shares"):
-            resp = api_client.patch(
-                reverse("share_contents-detail", kwargs={"pk": share_content.pk}),
-                {
-                    "is_finalized": False,
-                    "finalized_at": None,
-                    "created_by": other_user.pk,
-                    "created_at": FORGED_TIMESTAMP,
-                    "note": "edited",
-                },
-                format="json",
-            )
-
-        assert resp.status_code == status.HTTP_200_OK, resp.data
-        share_content.refresh_from_db()
-        assert share_content.note == "edited"
-        assert share_content.is_finalized is True
-        assert share_content.created_by_id is None
-        assert share_content.created_at == original_created_at
-
-    def test_create_stamps_the_request_user_as_author(self, api_client, tenant, user):
-        share = ShareFactory()
-        station_day = DeliveryStationDayFactory(delivery_day=share.delivery_day)
-
-        with mock.patch("apps.commissioning.services.recompute.recompute_shares"):
-            resp = api_client.post(
-                reverse("share_contents-list"),
-                {
-                    "share": share.pk,
-                    "share_article": ShareArticleFactory().pk,
-                    "delivery_station": station_day.delivery_station_id,
-                    "amount": "5.000",
-                    "unit": "KG",
-                    "size": "M",
-                    "created_by": JasminUserFactory().pk,
-                    "is_finalized": True,
-                },
-                format="json",
-            )
-
-        assert resp.status_code == status.HTTP_201_CREATED, resp.data
-        share_content = ShareContent.objects.get(pk=resp.data["id"])
-        assert share_content.created_by_id == user.pk
-        assert share_content.is_finalized is False
 
 
 # ---------------------------------------------------------------------------

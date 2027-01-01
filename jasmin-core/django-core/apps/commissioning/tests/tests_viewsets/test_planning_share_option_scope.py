@@ -249,17 +249,17 @@ class TestStockOnlyRows:
         ]
 
 
-def _plan_long_term(api_client, setup, variation, share_option, amount):
+def _plan_long_term(api_client, setup, variation, amount, first_week=WEEK):
     return api_client.post(
         reverse("default_share_contents-bulk-create"),
         {
             "year": YEAR,
             "share_article": str(setup["article"].id),
-            "share_option": share_option,
+            "share_option": HARVEST if variation == "harvest" else FRUIT,
             "unit": "KG",
             "size": "M",
-            "range_1": WEEK,
-            "range_2": WEEK + 1,
+            "range_1": first_week,
+            "range_2": first_week + 1,
             f"amount_{setup[variation].id}": amount,
         },
         format="json",
@@ -292,7 +292,7 @@ class TestLongTermPlanning:
             ("harvest", HARVEST, "3"),
             ("fruit", FRUIT, "2"),
         ):
-            resp = _plan_long_term(api_client, setup, variation, share_option, amount)
+            resp = _plan_long_term(api_client, setup, variation, amount)
             assert resp.status_code == status.HTTP_200_OK, resp.data
             ids[share_option] = resp.data["id"]
         return ids
@@ -377,3 +377,28 @@ class TestLongTermPlanning:
         assert resp.status_code == status.HTTP_400_BAD_REQUEST
         assert resp.data["code"] == "share_content.variation_outside_share_option"
         assert _long_term_plan(setup) == before
+
+    @pytest.mark.parametrize("first_week", [WEEK, WEEK + 4])
+    def test_a_second_row_for_the_slot_is_refused(
+        self, api_client, setup, rows, first_week
+    ):
+        """Also for weeks the first row doesn't cover: the page shows the slot
+        as one row, so both plans would merge into it."""
+        before = _long_term_plan(setup)
+
+        resp = _plan_long_term(api_client, setup, "fruit", "5", first_week)
+
+        assert resp.status_code == status.HTTP_409_CONFLICT, resp.data
+        assert resp.data["code"] == "share_content.already_planned"
+        assert _long_term_plan(setup) == before
+
+    def test_a_deleted_row_can_be_planned_again(self, api_client, setup, rows):
+        api_client.delete(
+            reverse("default_share_contents-bulk-delete", args=[rows[FRUIT]])
+        )
+
+        resp = _plan_long_term(api_client, setup, "fruit", "5")
+
+        assert resp.status_code == status.HTTP_200_OK, resp.data
+        defaults, _contents = _long_term_plan(setup)
+        assert defaults[(setup["fruit"].id, WEEK)] == Decimal("5")

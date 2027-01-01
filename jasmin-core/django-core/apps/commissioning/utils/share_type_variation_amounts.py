@@ -14,6 +14,7 @@ from ..models import (
     VirtualVariationComponent,
 )
 from .iso_week_utils import week_day_to_date
+from .sort_order import size_order_annotation
 
 
 def _demand_service():
@@ -268,10 +269,13 @@ def get_total_quantity_of_share_type_variations(
 ) -> list[dict[str, Any]]:
     """Get total quantities grouped by share type variation (S, M, L, ...).
 
-    Includes both physical and virtual variations.
+    Includes both physical and virtual variations, by share type name, then in
+    the farm's order of the sizes.
     Excludes joker deliveries.
     """
-    variation_qs = ShareTypeVariation.objects.all()
+    variation_qs = ShareTypeVariation.objects.annotate(
+        size_order=size_order_annotation()
+    ).order_by("share_type__name", "sort_order", "size_order")
     if share_option is not None:
         variation_qs = variation_qs.filter(share_type__share_option=share_option)
     if share_type is not None:
@@ -295,22 +299,16 @@ def get_total_quantity_of_share_type_variations(
         if r["variation_id"] in variation_lookup:
             totals[r["variation_id"]] += r["count"]
 
-    return sorted(
-        (
-            {
-                "share__share_type_variation_id": variation_id,
-                "share__share_type_variation__size": variation_lookup[
-                    variation_id
-                ].size,
-                "share__share_type_variation__size_name": variation_lookup[
-                    variation_id
-                ].size_name,
-                "total_quantity": total,
-            }
-            for variation_id, total in totals.items()
-        ),
-        key=lambda r: r["share__share_type_variation__size"],
-    )
+    return [
+        {
+            "share__share_type_variation_id": variation_id,
+            "share__share_type_variation__size": variation.size,
+            "share__share_type_variation__size_name": variation.size_name,
+            "total_quantity": totals[variation_id],
+        }
+        for variation_id, variation in variation_lookup.items()
+        if variation_id in totals
+    ]
 
 
 def get_physical_share_type_variation_totals(
@@ -342,6 +340,8 @@ def get_physical_share_type_variation_totals(
 
     physical_variations = list(
         ShareTypeVariation.objects.filter(variation_type="physical", **filters)
+        .annotate(size_order=size_order_annotation())
+        .order_by("share_type__name", "sort_order", "size_order")
     )
     if not physical_variations:
         return []

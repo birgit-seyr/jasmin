@@ -31,8 +31,6 @@ from ..utils.iso_week_utils import share_delivery_date
 from .delivery_serializer import CapacityWeekEntrySerializer
 from .dynamic_keys import DynamicAmountKeysMixin
 from .serializers_mixin import (
-    AUDIT_READONLY_FIELDS,
-    FINALIZATION_READONLY_FIELDS,
     DeletableMixin,
     NameFieldMixin,
     ReadOnlyOnUpdateMixin,
@@ -603,15 +601,6 @@ class DeliveryExceptionGapSerializer(serializers.Serializer):
     share_type_variation_size = serializers.CharField(allow_blank=True)
     share_type_variation_size_name = serializers.CharField(allow_blank=True)
     note = serializers.CharField(allow_blank=True)
-
-
-class ShareContentSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = ShareContent
-        fields = "__all__"
-        # Finalization belongs to the share-content (un)finalize endpoints;
-        # authorship is stamped by ``ShareContentViewSet.perform_create``.
-        read_only_fields = (*AUDIT_READONLY_FIELDS, *FINALIZATION_READONLY_FIELDS)
 
 
 class ShareSerializer(serializers.ModelSerializer):

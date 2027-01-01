@@ -104,7 +104,6 @@ from .viewsets import (
     SeasonViewSet,
     ShareArticleNetPriceViewSet,
     ShareArticleViewSet,
-    ShareContentViewSet,
     ShareDeliveryDetailsViewSet,
     ShareDeliveryOverviewViewSet,
     ShareDeliveryViewSet,
@@ -232,7 +231,6 @@ router.register(
     ShareArticleNetPriceViewSet,
     basename="share_article_net_price",
 )
-router.register(r"share_contents", ShareContentViewSet, basename="share_contents")
 router.register(r"order_contents", OrderContentViewSet, basename="order_contents")
 router.register(r"offer_groups", OfferGroupViewSet, basename="offer_group")
 router.register(

@@ -82,7 +82,6 @@ from .share_delivery_viewsets import (
 )
 from .share_planning_viewsets import (
     DefaultShareContentViewSet,
-    ShareContentViewSet,
     ShareViewSet,
 )
 from .shares_viewsets import (

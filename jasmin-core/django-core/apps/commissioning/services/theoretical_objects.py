@@ -754,9 +754,9 @@ def correction_dimension(movement: MovementShareArticle) -> DimensionKey:
 
 
 def lock_theoretical_sums(dimension_keys: Iterable[DimensionKey]) -> None:
-    """Take the ``theoretical_sum`` lock of each dimension, the one
-    ``_sum_theoretical`` takes, in one canonical order so two takers can't
-    deadlock (AB/BA). Transaction-scoped, held to the outer commit.
+    """Take the ``theoretical_sum`` lock of each dimension, in one canonical
+    order so two takers can't deadlock (AB/BA). Transaction-scoped, held to the
+    outer commit.
 
     A path that deletes or rewrites a correction takes these locks before
     touching any movement row: a create re-nets the day's other corrections

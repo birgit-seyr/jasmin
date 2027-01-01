@@ -88,6 +88,15 @@ GET /api/tenants/email_config/ the response's body `type` changed from `array<ob
 # clears the row itself.
 DELETE /api/payments/billing_profiles/{id}/ API removed without deprecation
 
+# The planning writes its amounts through harvest_share_planning. No page of any
+# release calls these addresses.
+GET /api/commissioning/share_contents/ API path removed without deprecation
+POST /api/commissioning/share_contents/ API path removed without deprecation
+GET /api/commissioning/share_contents/{id}/ API path removed without deprecation
+PUT /api/commissioning/share_contents/{id}/ API path removed without deprecation
+PATCH /api/commissioning/share_contents/{id}/ API path removed without deprecation
+DELETE /api/commissioning/share_contents/{id}/ API path removed without deprecation
+
 # The harvest page sends the weekday of the day on screen, 0 to 6.
 POST /api/commissioning/harvest/bulk_set_as_expected/ the `selectedData/items/day_number` request property's max was set to `6.00` (media type: application/json)
 POST /api/commissioning/harvest/bulk_set_as_expected/ the `selectedData/items/day_number` request property's max was set to `6.00` (media type: application/x-www-form-urlencoded)

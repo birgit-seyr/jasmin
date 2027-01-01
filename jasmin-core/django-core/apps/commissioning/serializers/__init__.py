@@ -148,7 +148,6 @@ from .shares_serializer import (
     HarvestSharePlanningCreateRequestSerializer,
     HarvestSharePlanningUpdateRequestSerializer,
     ShareBulkDayUpdateRequestSerializer,
-    ShareContentSerializer,
     ShareDayPlanningRowSerializer,
     ShareDeliveryOverviewSerializer,
     ShareDeliverySerializer,

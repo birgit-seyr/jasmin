@@ -40,6 +40,12 @@ def share_type_ranks(
     return {share_type_id: index for index, share_type_id in enumerate(ranked)}
 
 
+def size_rank(size: str | None) -> int:
+    """A share size's position in the order of ShareTypeVariationSizeOptions."""
+    sizes = ShareTypeVariationSizeOptions.values
+    return sizes.index(size) if size in sizes else UNKNOWN_SORT_ORDER
+
+
 def size_order_annotation():
     """Build a Case/When annotation that maps ShareTypeVariationSizeOptions to their enum index."""
     whens = [

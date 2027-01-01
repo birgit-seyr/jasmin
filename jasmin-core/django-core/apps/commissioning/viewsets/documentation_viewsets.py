@@ -66,8 +66,7 @@ from ..services import (
     ForecastService,
     GenericDocumentationService,
 )
-from ..services.order_content_locks import lock_order_lines_of_forecast
-from ..services.recompute import recompute_order_contents
+from ..services.forecast_deletion import delete_forecast
 from ..utils.lookup import get_or_404
 from ..utils.query_params import DOCUMENTATION_MODELS, validate_query_params
 from ..utils.read_only_week import refuse_read_only_week
@@ -363,52 +362,9 @@ class ForecastViewSet(BaseArchivableViewSet):
         super().__init__(*args, **kwargs)
         self.forecast_service = ForecastService()
 
-    @transaction.atomic
     def perform_destroy(self, instance: Forecast) -> None:
-        # Deleting a Forecast cascade-deletes its ShareContent rows + the
-        # forecast-linked TheoreticalHarvest rows from today on, and with them
-        # their stock movements — but the plain DRF destroy never recomputes. Capture those
-        # movements first, then re-cascade snapshots + re-derive actual
-        # corrections so the stock projection isn't left permanently too high
-        # (mirrors delete_share_planning; the create/update paths warn about
-        # exactly this strand).
-        from django.db.models import Q
-
-        from ..models import MovementShareArticle, ShareContent
-        from ..models.movements import share_content_movement_q
-        from ..services.snapshot_service import SnapshotService
-        from ..services.theoretical_objects import recalculate_actual_corrections
-
         refuse_read_only_week(instance.year, instance.delivery_week)
-        order_content_ids = lock_order_lines_of_forecast(instance)
-        share_contents = ShareContent.objects.filter(forecast=instance)
-        # Wide capture (both movement halves) plus this Forecast's own
-        # theoretical-harvest movements: TheoreticalHarvest rows linked directly
-        # via the ``forecast`` FK carry ``share_content=NULL``, so the
-        # share-content-based helper alone wouldn't reach them.
-        affected_movements = list(
-            MovementShareArticle.objects.filter(
-                share_content_movement_q(share_contents)
-                | Q(theoretical_harvest__forecast=instance)
-            )
-        )
-
-        super().perform_destroy(instance)
-
-        # The theoretical_sum locks before the current_balance ones, as in every
-        # other path, and one cascade over everything.
-        deferred_movements = list(affected_movements)
-        if affected_movements:
-            recalculate_actual_corrections(
-                affected_movements, collect_movements=deferred_movements
-            )
-        # An order line's harvest went with the forecast, unless another one of
-        # the article, in another unit, still plans it.
-        recompute_order_contents(
-            order_content_ids, collect_movements=deferred_movements
-        )
-        if deferred_movements:
-            SnapshotService.cascade_for_movements(deferred_movements)
+        delete_forecast(instance)
 
     def scope_queryset(self, queryset: QuerySet[Forecast]) -> QuerySet[Forecast]:
         # Joins only, no filters: ``list`` below answers from the service and

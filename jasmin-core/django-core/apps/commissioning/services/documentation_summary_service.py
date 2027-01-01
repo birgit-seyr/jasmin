@@ -10,7 +10,7 @@ from django.db.models import F, Q, QuerySet
 from isoweek import Week
 
 from ..constants import PURCHASE_DAY
-from ..errors import DocumentedAmountDiffers, StorageNotFound
+from ..errors import DocumentedAmountDiffers, ResellerNotFound, StorageNotFound
 from ..models import (
     AdditionalTheoreticalCleanAmount,
     AdditionalTheoreticalHarvest,
@@ -51,6 +51,7 @@ from ..utils import (
     sort_share_articles,
 )
 from ..utils.iso_week_utils import make_noon_datetime, previous_day_stock_coordinates
+from ..utils.lookup import get_or_404
 
 # Type definitions
 ModelType = Literal["harvest", "purchase", "washamount", "cleanamount"]
@@ -765,7 +766,9 @@ class DocumentationSummaryService:
         if model_key == "purchase":
             seller_id = data.get("seller")
             common_fields["seller"] = (
-                Reseller.objects.filter(id=seller_id).first() if seller_id else None
+                get_or_404(Reseller, seller_id, "Seller", error_cls=ResellerNotFound)
+                if seller_id
+                else None
             )
 
         fk_field = DocumentationSummaryService._ADDITIONAL_FK_FIELD[model_key]
@@ -927,15 +930,15 @@ class DocumentationSummaryService:
     def _update_model_specific_fields(
         instance: Any, data: dict[str, Any], model: ModelType
     ) -> None:
-        """Update fields specific to the model type."""
-        if model in ["harvest", "purchase"]:
-            instance.amount_per_pu = data.get("amount_per_pu") or 0
+        """Update the model's own fields that ``data`` names."""
+        if model in ["harvest", "purchase"] and "amount_per_pu" in data:
+            instance.amount_per_pu = data["amount_per_pu"] or 0
 
-            if model == "harvest":
-                harvesting_crate = data.get("harvesting_crate")
-                instance.harvesting_crate = (
-                    Crate.objects.get(id=harvesting_crate) if harvesting_crate else None
-                )
+        if model == "harvest" and "harvesting_crate" in data:
+            harvesting_crate = data["harvesting_crate"]
+            instance.harvesting_crate = (
+                Crate.objects.get(id=harvesting_crate) if harvesting_crate else None
+            )
 
     @staticmethod
     @transaction.atomic

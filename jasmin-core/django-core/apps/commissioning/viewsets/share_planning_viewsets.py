@@ -24,21 +24,20 @@ from rest_framework.response import Response
 from apps.authz.permissions import IsOffice, IsStaff, RolePermissionsMixin
 from apps.shared.csv_safety import CsvEchoBuffer, escape_csv_row
 from apps.shared.iso_week_filters import iso_week_window_for_dates
-from apps.shared.request_utils import auth_user
 from core.serializers import ErrorResponseSerializer
 
 from ..errors import ShareArticleNotFound
-from ..models import Share, ShareArticle, ShareContent, ShareTypeVariation
+from ..models import Share, ShareArticle, ShareTypeVariation
 from ..schemas import EXPORT_DATE_RANGE_PARAMETERS, catalogue_param
 from ..serializers import (
     DefaultShareContentRequestSerializer,
     DefaultShareContentResponseSerializer,
     ShareBulkDayUpdateRequestSerializer,
-    ShareContentSerializer,
     ShareDayPlanningRowSerializer,
     ShareSerializer,
 )
 from ..services import DefaultShareContentService, SharesDayChangeService
+from ..services.planning_slots import refuse_planned_long_term_slot
 from ..services.planning_subscriber_counts import subscriber_counts_for_planning
 from ..services.target_weights import target_weight_in_row_week, target_weights_for
 from ..utils.composite_id_utils import parse_slot_id
@@ -47,55 +46,6 @@ from ..utils.lookup import get_or_404
 from ..utils.query_params import validate_query_params
 from ..utils.size_label import csv_size_label
 from ..utils.weight import mean_weight, quantize_weight
-from .base_viewsets import BaseArchivableViewSet
-
-
-class ShareContentViewSet(BaseArchivableViewSet):
-    write_permission = IsOffice
-    serializer_class = ShareContentSerializer
-    queryset = ShareContent.objects.filter(is_finalized=True)
-
-    def scope_queryset(self, queryset: QuerySet) -> QuerySet:
-        # A permanent scope, not a list filter: every action, detail routes included.
-        return queryset.filter(is_finalized=True)
-
-    def perform_create(self, serializer):
-        from ..services.recompute import recompute_shares
-
-        with transaction.atomic():
-            # Authorship is read-only on the serializer — stamp it here.
-            instance = serializer.save(created_by=auth_user(self.request))
-            recompute_shares([instance.share_id])
-
-    def perform_update(self, serializer):
-        from ..services.recompute import recompute_shares
-
-        with transaction.atomic():
-            instance = serializer.save()
-            recompute_shares([instance.share_id])
-
-    def perform_destroy(self, instance):
-        from ..models import MovementShareArticle
-        from ..services.recompute import recompute_shares
-        from ..services.theoretical_objects import settle_removed_movements
-
-        share_id = instance.share_id
-        with transaction.atomic():
-            # instance.delete() cascade-removes this row's SHARECONTENT movements
-            # AND its theoretical HARVEST/PURCHASE/WASH/CLEAN movements (those
-            # carry share_content=NULL, reached via their Theoretical* parent's
-            # share_content link). recompute_for_shares only re-cascades the
-            # SURVIVING ShareContents, so a storage this row UNIQUELY fed would
-            # keep a stale snapshot AND a stale actual correction (entity total !=
-            # counted). Capture BOTH halves before the delete and settle them
-            # together with the rebuild's movements.
-            deleted_movements = list(
-                MovementShareArticle.objects.for_share_contents(instance)
-            )
-            instance.delete()
-            deferred_movements: list[MovementShareArticle] = []
-            recompute_shares([share_id], collect_movements=deferred_movements)
-            settle_removed_movements(deleted_movements, deferred_movements)
 
 
 class ShareViewSet(RolePermissionsMixin, viewsets.ModelViewSet):
@@ -521,6 +471,8 @@ class DefaultShareContentViewSet(RolePermissionsMixin, viewsets.ViewSet):
             200: DefaultShareContentResponseSerializer,
             # ``ShareArticleNotFound`` — collection POST, no auto-404.
             404: ErrorResponseSerializer,
+            # ``ShareContentAlreadyPlanned`` — the slot has a long-term plan.
+            409: ErrorResponseSerializer,
         },
     )
     @action(detail=False, methods=["post"])
@@ -532,7 +484,15 @@ class DefaultShareContentViewSet(RolePermissionsMixin, viewsets.ViewSet):
         # ``validated`` carries the dynamic ``amount_<variation_id>`` cells:
         # ``DynamicAmountKeysMixin`` validates and merges them back in, so the
         # service reads the amounts straight from the validated payload.
-        DefaultShareContentService.create_default_share_content(validated)
+        with transaction.atomic():
+            refuse_planned_long_term_slot(
+                year=validated["year"],
+                share_article_id=validated["share_article"],
+                unit=validated["unit"],
+                size=validated["size"],
+                share_option=validated["share_option"],
+            )
+            DefaultShareContentService.create_default_share_content(validated)
 
         result_data = DefaultShareContentService.get_default_share_content(
             validated.get("year"),

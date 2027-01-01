@@ -19,9 +19,9 @@ from django.utils import timezone
 
 from ..errors import ShareTypeVariationPartOfComposedSize, VirtualComponentComposed
 from ..models import ShareTypeVariation, VirtualVariationComponent
-from ..models.choices import ShareTypeVariationSizeOptions
 from ..utils.iso_week_utils import iso_year_week
 from ..utils.share_type_variation_amounts import VirtualComponents
+from ..utils.sort_order import size_rank
 
 _COMPOSED = ShareTypeVariation.VariationType.VIRTUAL
 
@@ -131,7 +131,6 @@ def components_of(
         return {}
     components = VirtualComponents.of(row.pk for row in composed)
     today = timezone.localdate()
-    size_order = ShareTypeVariationSizeOptions.values
     shown: dict[str, list[dict[str, Any]]] = {}
     for row in composed:
         day = max(row.valid_from, min(today, row.valid_until or today))
@@ -139,7 +138,7 @@ def components_of(
         parts.sort(
             key=lambda part: (
                 part[0].sort_order,
-                size_order.index(part[0].size),
+                size_rank(part[0].size),
                 part[0].pk,
             )
         )

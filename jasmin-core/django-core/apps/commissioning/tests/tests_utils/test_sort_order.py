@@ -14,6 +14,7 @@ from apps.commissioning.utils.sort_order import (
     create_share_article_sorter,
     share_type_ranks,
     size_order_annotation,
+    size_rank,
     sort_share_articles,
 )
 
@@ -29,6 +30,32 @@ class TestShareTypeRanks:
         ranks = share_type_ranks([(onions, 0, 0), (apples, 0, 0)])
 
         assert ranks == {apples.id: 0, onions.id: 1}
+
+    def test_with_equal_sort_orders_the_type_with_the_smaller_size_is_first(self):
+        fruit = ShareType(name="Obst", is_additional_share_type=False)
+        vegetables = ShareType(name="Gemüse", is_additional_share_type=False)
+
+        ranks = share_type_ranks(
+            [(vegetables, 0, size_rank("L")), (fruit, 0, size_rank("S"))]
+        )
+
+        assert ranks == {fruit.id: 0, vegetables.id: 1}
+
+
+# ---------------------------------------------------------------------------
+# size_rank
+# ---------------------------------------------------------------------------
+class TestSizeRank:
+    def test_follows_the_order_of_the_sizes(self):
+        sizes = ShareTypeVariationSizeOptions.values
+
+        assert sorted(reversed(sizes), key=size_rank) == sizes
+
+    def test_no_size_or_an_unknown_one_comes_last(self):
+        last_known = size_rank(ShareTypeVariationSizeOptions.values[-1])
+
+        assert size_rank(None) > last_known
+        assert size_rank("HUGE") > last_known
 
 
 # ---------------------------------------------------------------------------

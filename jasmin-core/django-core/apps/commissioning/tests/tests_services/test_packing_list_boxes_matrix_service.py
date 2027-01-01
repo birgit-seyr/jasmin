@@ -7,6 +7,7 @@ fakes; the full ``get_boxes_matrix`` wiring is exercised against the DB.
 from __future__ import annotations
 
 import datetime
+from collections import Counter
 from decimal import Decimal
 from types import SimpleNamespace
 
@@ -14,7 +15,11 @@ import pytest
 import time_machine
 
 from apps.commissioning.errors import PackingAmountsDivergeAcrossStations
-from apps.commissioning.models import VirtualVariationComponent
+from apps.commissioning.models import (
+    ShareType,
+    ShareTypeVariation,
+    VirtualVariationComponent,
+)
 from apps.commissioning.services.packing_list_boxes_matrix_service import (
     PackingListBoxesMatrixService,
     _BoxLine,
@@ -173,6 +178,28 @@ class TestBoxesForGroup:
             )
         )
         assert result == {("M", ("H",)): 2}
+
+
+class TestBuildColumns:
+    def test_with_equal_sort_orders_the_base_with_the_smaller_size_is_first(self):
+        variation_by_id = {
+            variation_id: ShareTypeVariation(
+                id=variation_id, share_type=ShareType(name=name), size=size
+            )
+            for variation_id, name, size in (
+                ("vegetables-l", "Gemüse", "L"),
+                ("fruit-s", "Obst", "S"),
+            )
+        }
+
+        columns = PackingListBoxesMatrixService._build_columns(
+            Counter({("vegetables-l", ()): 1, ("fruit-s", ()): 1}), variation_by_id
+        )
+
+        assert [
+            (column["base_variation_id"], column["base_share_type_sort_index"])
+            for column in columns
+        ] == [("fruit-s", 0), ("vegetables-l", 1)]
 
 
 # ═══════════════════════════════════════════════════════

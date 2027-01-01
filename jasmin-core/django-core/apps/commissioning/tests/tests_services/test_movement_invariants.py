@@ -1,9 +1,9 @@
 """Movement-logic invariants: the correction gate, wash/clean placeholder
-storage, the day-scoped theoretical sum, per-day INVENTORY uniqueness, and
+storage, the day-scoped netting, per-day INVENTORY uniqueness, and
 future-inventory cascades that must preserve un-counted rows.
 
-These are tested at the mechanism level (the gate, the day-scoped
-theoretical sum, the DB constraint) rather than through the full theoretical →
+These are tested at the mechanism level (the gate, the netting of one
+movement, the DB constraint) rather than through the full theoretical →
 actual → balance chain, whose fixtures (harvest_size, RequiresShortTermStorage,
 date derivation) make an end-to-end assertion brittle.
 """
@@ -133,42 +133,33 @@ class TestWashCleanPlaceholderStorage:
 
 
 @pytest.mark.django_db
-class TestDayScopedTheoreticalSum:
-    def test_sum_nets_only_the_corrections_own_day(self, tenant):
-        """_sum_theoretical must net only the theoretical(s) for the
-        correction's OWN harvesting day. A cumulative date<= would sum every
-        earlier day's plan too, so a later correction would subtract an
-        already-consumed theoretical (total too low + negative HARVEST rows)."""
+class TestDayScopedNetting:
+    def test_a_documented_harvest_nets_only_its_own_days_plan(self, tenant):
+        """Netting every plan up to the day would subtract the earlier day's
+        amount a second time, down to negative HARVEST rows."""
         article = ShareArticleFactory()
         short_term = StorageFactory(is_short_term_harvest_storage=True)
 
         _theoretical_harvest_movement(article, short_term, amount="30", day=1)
         _theoretical_harvest_movement(article, short_term, amount="20", day=3)
 
-        day3 = make_noon_datetime(2026, 15, 3)
-        with transaction.atomic():  # _sum_theoretical takes an advisory xact lock
-            total = GenericDocumentationService._sum_theoretical(
-                share_article_id=str(article.id),
-                unit="KG",
-                size="M",
-                storage_id=str(short_term.id),
-                movement_type="HARVEST",
-                up_to=day3,
-            )
-        # Only day 3's theoretical (20) — NOT day1 + day3 (50).
-        assert total == Decimal("20")
+        harvest = GenericDocumentationService.create_with_related_objects(
+            Harvest,
+            {
+                "year": 2026,
+                "delivery_week": 15,
+                "day_number": 3,
+                "share_article": article,
+                "unit": "KG",
+                "size": "M",
+                "storage": short_term,
+                "amount": Decimal("50"),
+            },
+        )
 
-        day1 = make_noon_datetime(2026, 15, 1)
-        with transaction.atomic():
-            total_day1 = GenericDocumentationService._sum_theoretical(
-                share_article_id=str(article.id),
-                unit="KG",
-                size="M",
-                storage_id=str(short_term.id),
-                movement_type="HARVEST",
-                up_to=day1,
-            )
-        assert total_day1 == Decimal("30")
+        movement = MovementShareArticle.objects.get(harvest=harvest)
+        assert movement.counted_amount == Decimal("50")
+        assert movement.amount == Decimal("30")
 
 
 def _harvest_correction(article, storage, *, counted, amount, day):

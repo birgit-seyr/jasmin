@@ -106,8 +106,9 @@ class ShareContentError(BadRequestError):
 
 class ShareContentAlreadyPlanned(ConflictError):
     """A planning slot asked to be created already has a row for one of its
-    shares and stations — planned meanwhile in another tab or by someone
-    else, after the page was loaded."""
+    shares and stations, or, in the long-term planning, a row in any week of
+    the year — planned meanwhile in another tab or by someone else, after the
+    page was loaded."""
 
     code = "share_content.already_planned"
 

@@ -295,4 +295,32 @@ class TestComposedLabels:
                 row["share__share_type_variation__size_name"],
             )
             for row in rows
-        ] == [("M", NAME), ("S", "")]
+        ] == [("S", ""), ("M", NAME)]
+
+    def test_the_variation_totals_go_by_sort_order_before_size(
+        self, tenant, monkeypatch
+    ):
+        share_type = _vegetables()
+        variations = [
+            ShareTypeVariationFactory(
+                share_type=share_type, size=size, sort_order=sort_order
+            )
+            for size, sort_order in (("L", 2), ("S", 1), ("M", 0))
+        ]
+        monkeypatch.setattr(
+            share_type_variation_amounts,
+            "_aggregated_rows",
+            lambda **_: [
+                {"variation_id": variation.pk, "count": 1} for variation in variations
+            ],
+        )
+
+        rows = share_type_variation_amounts.get_total_quantity_of_share_type_variations(
+            share_type=share_type, year=2026, delivery_week=15
+        )
+
+        assert [row["share__share_type_variation__size"] for row in rows] == [
+            "M",
+            "S",
+            "L",
+        ]

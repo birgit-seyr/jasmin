@@ -969,7 +969,7 @@ class ForecastService:
     ) -> None:
         """
         Delete ShareContent objects linked to this forecast but not in new variations.
-        Only deletes if amount is null/None/0 - preserves manually edited amounts.
+        Any amount stays: a suggested one can't be told from one entered by hand.
         """
         if not new_forecast_variations:
             # All variations removed, delete share_contents with null/None/0 amounts
@@ -984,7 +984,7 @@ class ForecastService:
         # Delete share_contents that are:
         # 1. Linked to this forecast, AND
         # 2. Share's variation is not in new list, AND
-        # 3. Amount is null/None or 0 (not manually edited)
+        # 3. Amount is null/None or 0 (nothing planned)
         ShareContent.objects.filter(forecast=forecast).exclude(
             share__share_type_variation_id__in=new_variation_ids
         ).filter(Q(amount__isnull=True) | Q(amount=0)).delete()

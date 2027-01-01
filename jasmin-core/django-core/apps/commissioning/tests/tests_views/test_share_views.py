@@ -298,13 +298,35 @@ class TestShareTypeVariationsTotalsView:
         )
 
         assert resp.status_code == status.HTTP_200_OK
-        assert sorted(
+        assert [
             (
                 row["share__share_type_variation__size"],
                 row["share__share_type_variation__size_name"],
             )
             for row in resp.data["variations"]
-        ) == [("M", "Familienkiste"), ("S", "")]
+        ] == [("S", ""), ("M", "Familienkiste")]
+
+    def test_physical_totals_go_by_sort_order_before_size(self, api_client, tenant):
+        dd = SharesDeliveryDayFactory(day_number=1)
+        large = ShareTypeVariationFactory(size="L", sort_order=2)
+        ShareTypeVariationFactory(share_type=large.share_type, size="S", sort_order=1)
+        ShareTypeVariationFactory(share_type=large.share_type, size="M", sort_order=0)
+
+        resp = api_client.get(
+            URL_VARIATION_TOTALS,
+            {
+                "year": 2026,
+                "delivery_week": 15,
+                "delivery_day": str(dd.id),
+                "share_type": large.share_type_id,
+                "physical_share_type_variations": "true",
+            },
+        )
+
+        assert resp.status_code == status.HTTP_200_OK
+        assert [
+            row["share__share_type_variation__size"] for row in resp.data["variations"]
+        ] == ["M", "S", "L"]
 
     def test_missing_year_returns_400(self, api_client, tenant):
         resp = api_client.get(

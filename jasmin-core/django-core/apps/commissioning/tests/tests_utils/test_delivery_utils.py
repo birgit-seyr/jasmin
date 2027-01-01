@@ -271,6 +271,43 @@ class TestGetActiveShareTypeVariations:
         pks = list(result.values_list("pk", flat=True))
         assert pks.count(variation.pk) == 1
 
+    @pytest.mark.parametrize(
+        ("sort_orders", "expected"),
+        [
+            ({"L": 0, "S": 0, "M": 0}, ["S", "M", "L"]),
+            ({"L": 2, "S": 1, "M": 0}, ["M", "S", "L"]),
+        ],
+        ids=["equal-sort-orders", "own-sort-orders"],
+    )
+    def test_sizes_go_by_sort_order_then_from_small_to_large(
+        self, tenant, sort_orders, expected
+    ):
+        sdd = SharesDeliveryDayFactory(
+            day_number=DAY_NUMBER, valid_from=datetime.date(2025, 12, 29)
+        )
+        dsd = DeliveryStationDayFactory(
+            delivery_day=sdd, tour_number=1, valid_from=datetime.date(2025, 12, 29)
+        )
+        for size, sort_order in sort_orders.items():
+            share = ShareFactory(
+                year=YEAR,
+                delivery_week=WEEK,
+                delivery_day=sdd,
+                share_type_variation=ShareTypeVariationFactory(
+                    size=size, sort_order=sort_order
+                ),
+            )
+            ShareDeliveryFactory(
+                share=share, delivery_station_day=dsd, joker_taken=False
+            )
+
+        station_days = get_delivery_station_days_from_shares_delivery_day(
+            sdd, Week(YEAR, WEEK).monday() + datetime.timedelta(days=DAY_NUMBER)
+        )
+        result = get_active_share_type_variations(YEAR, WEEK, sdd, station_days)
+
+        assert [variation.size for variation in result] == expected
+
 
 # ---------------------------------------------------------------------------
 # Virtual folding in the delivery-stations overview

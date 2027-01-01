@@ -893,6 +893,42 @@ class TestUpdateModelSpecificFields:
         assert purchase.amount_per_pu == 8
         # No ``harvesting_crate`` attr touched.
 
+    def test_keys_left_out_keep_the_harvests_values(self, tenant):
+        from apps.commissioning.tests.factories import CrateFactory
+
+        crate = CrateFactory()
+        harvest = HarvestFactory(amount_per_pu=Decimal("12"), harvesting_crate=crate)
+
+        DocumentationSummaryService._update_model_specific_fields(
+            harvest, {}, "harvest"
+        )
+
+        assert harvest.amount_per_pu == 12
+        assert harvest.harvesting_crate_id == crate.id
+
+    def test_a_key_left_out_keeps_the_purchases_amount_per_pu(self, tenant):
+        purchase = PurchaseFactory(amount_per_pu=Decimal("8"))
+
+        DocumentationSummaryService._update_model_specific_fields(
+            purchase, {}, "purchase"
+        )
+
+        assert purchase.amount_per_pu == 8
+
+    def test_an_explicit_null_clears_both_fields(self, tenant):
+        from apps.commissioning.tests.factories import CrateFactory
+
+        harvest = HarvestFactory(
+            amount_per_pu=Decimal("12"), harvesting_crate=CrateFactory()
+        )
+
+        DocumentationSummaryService._update_model_specific_fields(
+            harvest, {"amount_per_pu": None, "harvesting_crate": None}, "harvest"
+        )
+
+        assert harvest.amount_per_pu == 0
+        assert harvest.harvesting_crate is None
+
     def test_washamount_is_a_no_op(self, tenant):
         """The ``model in ["harvest", "purchase"]`` guard means
         washamount / cleanamount instances must not be mutated."""
