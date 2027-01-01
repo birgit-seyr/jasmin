@@ -23,10 +23,16 @@ from apps.commissioning.errors import PictureInvalid
 from apps.commissioning.models import DeliveryStation
 from apps.commissioning.models.choices import ShareTypeVariationSizeOptions
 from apps.commissioning.tests.factories import (
+    DeliveryStationDayFactory,
     DeliveryStationFactory,
+    ShareDeliveryFactory,
+    ShareFactory,
+    SharesDeliveryDayFactory,
     ShareTypeFactory,
     ShareTypeVariationFactory,
+    SubscriptionFactory,
 )
+from apps.commissioning.tests.factories.settings import use_on_off_sizes
 from apps.shared import image_upload
 
 HTML_PAYLOAD = b"<!doctype html><html><body><script>alert(1)</script></body></html>"
@@ -214,6 +220,32 @@ class TestPictureUploadViaUpdate:
         assert resp.status_code == status.HTTP_200_OK, resp.content
         instance.refresh_from_db()
         assert not instance.picture
+
+    def test_an_on_off_size_with_deliveries_takes_a_picture(self, api_client, tenant):
+        """A form leaves out an unticked checkbox, which must not read as
+        switching the size to an ordinary one."""
+        use_on_off_sizes(tenant)
+        size = ShareTypeVariationFactory(requires_optin=True)
+        day = SharesDeliveryDayFactory()
+        station_day = DeliveryStationDayFactory(delivery_day=day)
+        ShareDeliveryFactory(
+            share=ShareFactory(share_type_variation=size, delivery_day=day),
+            subscription=SubscriptionFactory(
+                share_type_variation=size, default_delivery_station_day=station_day
+            ),
+            delivery_station_day=station_day,
+        )
+
+        resp = api_client.patch(
+            reverse("share_type_variation-detail", kwargs={"pk": size.pk}),
+            {"picture": _upload("box.png", _image_bytes("PNG"), "image/png")},
+            format="multipart",
+        )
+
+        assert resp.status_code == status.HTTP_200_OK, resp.content
+        size.refresh_from_db()
+        assert size.picture
+        assert size.requires_optin is True
 
 
 @pytest.mark.django_db

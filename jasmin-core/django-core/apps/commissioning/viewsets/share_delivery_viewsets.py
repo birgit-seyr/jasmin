@@ -888,7 +888,7 @@ class ShareDeliveryOverviewViewSet(
             .annotate(
                 share_type_variation_string=Concat(
                     F("subscription__share_type_variation__share_type__name"),
-                    Value(" - "),
+                    Value(" "),
                     size_label_expression("subscription__share_type_variation"),
                     output_field=CharField(),
                 ),

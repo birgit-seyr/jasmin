@@ -68,6 +68,7 @@
     "cancel_draft": "Abo-Entwürfe können nicht gekündigt werden — bitte stattdessen löschen.",
     "renewal_chain_number_missing": "Das Vorgängerabo hat keine Abonummer, die vererbt werden kann — bitte zuerst die Nummerierung des Vorgängers korrigieren und dann erneut verlängern.",
     "term_already_renewed": "Abo {{predecessor}} hat schon eine Folgelaufzeit: {{renewal}} ab {{renewal_valid_from}}. Bestätige oder bearbeite diese – oder lösche sie zuerst –, statt eine weitere anzulegen.",
+    "predecessor_cancelled": "Abo {{predecessor}} ist gekündigt, deshalb lässt sich seine Verlängerung nicht bestätigen. Bitte die Verlängerung löschen; soll das Mitglied weiter beliefert werden, ein neues Abo anlegen.",
     "term_predecessor_ambiguous": "{{count}} Abos dieses Mitglieds mit diesem $t(terms.share_type) enden am {{valid_until}}, daher ist nicht erkennbar, welches dieses Abo fortsetzt. Verlängere das richtige über „verlängern“ in der Aboliste und passe den Entwurf an.",
     "import": {
       "station_day_incomplete": "Bitte $t(terms.station) und Liefertag beide angeben – oder beide leer lassen.",
@@ -209,6 +210,7 @@
     "gross_price_in_use": "Dieser Preis kann nicht gelöscht werden, weil für diese $t(terms.share_size) bereits Abos bestehen.",
     "in_use": "Diese $t(terms.share_size) wird noch verwendet (etwa von Abos, mit Preisen oder als Teil einer zusammengesetzten $t(terms.share_size)) und kann nicht gelöscht werden.",
     "part_of_composed_size": "Diese $t(terms.share_size) ist Teil von „{{composed_sizes}}“ und kann deshalb nicht selbst zusammengesetzt sein. Dafür muss sie dort zuerst herausgenommen werden.",
+    "optin_locked": "Ob eine $t(terms.share_size) On-off ist, lässt sich nicht mehr ändern, sobald sie Lieferungen hat: Auch vergangene würden sonst anders abgerechnet. Die neue Regel bekommt eine neue Zeile derselben $t(terms.share_size).",
     "size_unknown": "Der $t(terms.share_type) „{{share_type}}“ hat am {{date}} keine aktive $t(terms.share_size) „{{size}}“.",
     "size_ambiguous": "Der $t(terms.share_type) „{{share_type}}“ hat am {{date}} {{matches}} aktive $t(terms.share_sizes) „{{size}}“."
   },
@@ -247,7 +249,6 @@
     "variation_outside_share_option": "Die Eingabe enthält Mengen für $t(terms.share_variations) einer anderen Anteilsoption — bitte die Seite neu laden."
   },
   "delivery_note": {
-    "finalize_failed": "Lieferschein konnte vor der Rechnungserstellung nicht finalisiert werden.",
     "not_found": "Lieferschein nicht gefunden.",
     "already_exists": "Für diese Bestellung existiert bereits ein Lieferschein.",
     "already_finalized": "Dieser Lieferschein ist bereits finalisiert und kann nicht mehr geändert werden.",
@@ -304,6 +305,7 @@
     "cannot_storno_storno": "Eine Stornorechnung kann nicht selbst storniert werden.",
     "already_exists": "Für diesen Lieferschein existiert bereits eine Rechnung.",
     "nothing_to_invoice": "Der Lieferschein enthält keine Positionen, die sich verrechnen lassen.",
+    "line_holds_delivery_note": "Nur diese Position verbindet die Rechnung noch mit ihrem Lieferschein. Bitte zuerst die richtige Position hinzufügen oder den ganzen Entwurf löschen.",
     "already_finalized": "Diese Rechnung ist bereits finalisiert und kann nicht mehr geändert werden.",
     "dn_not_finalized": "Der Lieferschein ist noch nicht finalisiert.",
     "empty": "Die Rechnung kann nicht finalisiert werden, da sie keine Positionen enthält.",
@@ -664,6 +666,7 @@
     "no_running_week": "Keine der $t(terms.share_sizes) mit einer Menge läuft in den geplanten Wochen. Bitte Wochen wählen, in denen eine dieser $t(terms.share_sizes) läuft."
   },
   "documentation": {
+    "amount_differs": "Für „{{article}}“ ist inzwischen eine andere Menge eingetragen. Es wurde nichts übernommen.",
     "invalid_model": "Ungültiger Modelltyp für die Dokumentation.",
     "past_day_additional_amount": "Dieser Tag liegt in der Vergangenheit, seine zusätzliche Menge lässt sich nicht mehr ändern.",
     "week_mismatch": "Dieser Eintrag gehört zu einer anderen Woche — bitte die Seite neu laden und erneut versuchen."

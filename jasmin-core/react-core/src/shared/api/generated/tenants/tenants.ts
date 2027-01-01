@@ -752,9 +752,9 @@ export const useTenantsSettingsUpdateCurrentSettingsUpdate = <TError = ErrorResp
  *   * ``TenantContext`` re-fetches this **after login** to enrich
  *     the pre-login bootstrap data (which only carries the branding
  *     allowlist from ``CurrentTenantSerializer``) with operational
- *     fields — IBAN/BIC for invoice PDFs, contact info for PDF
- *     headers, the ``settings`` / ``current_settings`` overlays
- *     that ``getSetting(...)`` reads, etc.
+ *     fields — contact info for PDF headers, the ``settings`` /
+ *     ``current_settings`` overlays that ``getSetting(...)`` reads,
+ *     for the office tier the IBAN/BIC for invoice PDFs, etc.
  *   * ``ConfigurationGeneral`` / ``ConfigurationApp`` PATCH
  *     ``/api/tenants/tenants/<id>/`` to update branding / banking /
  *     contact fields. Both pages are gated to ``isAdmin`` on the
@@ -765,13 +765,11 @@ export const useTenantsSettingsUpdateCurrentSettingsUpdate = <TError = ErrorResp
  *
  *   * ``read_permission = None`` → falls through to DRF's project-wide
  *     ``DEFAULT_PERMISSION_CLASSES = [IsAuthenticated]``. Every
- *     authenticated tenant user (office, gardener, member, customer)
- *     needs to read this because ``getSetting(...)`` from the
+ *     authenticated tenant user (office, staff, gardener, member,
+ *     customer) needs to read this because ``getSetting(...)`` from the
  *     TenantContext is consumed by sidebars and member/customer
- *     pages alike. Tenant operational fields (IBAN on invoices,
- *     email on PDF headers, ...) are already visible on the documents
- *     these users receive — exposing them via API to the same
- *     logged-in user is not a wider leak.
+ *     pages alike. ``get_serializer_class`` gives the bank details
+ *     only to the office tier.
  *   * ``write_permission = IsAdmin`` — only admins may change
  *     tenant config.
  *   * ``get_queryset`` scopes to the **current tenant only**, so
@@ -841,9 +839,9 @@ export type TenantsTenantsListQueryError = ErrorResponse
  *   * ``TenantContext`` re-fetches this **after login** to enrich
  *     the pre-login bootstrap data (which only carries the branding
  *     allowlist from ``CurrentTenantSerializer``) with operational
- *     fields — IBAN/BIC for invoice PDFs, contact info for PDF
- *     headers, the ``settings`` / ``current_settings`` overlays
- *     that ``getSetting(...)`` reads, etc.
+ *     fields — contact info for PDF headers, the ``settings`` /
+ *     ``current_settings`` overlays that ``getSetting(...)`` reads,
+ *     for the office tier the IBAN/BIC for invoice PDFs, etc.
  *   * ``ConfigurationGeneral`` / ``ConfigurationApp`` PATCH
  *     ``/api/tenants/tenants/<id>/`` to update branding / banking /
  *     contact fields. Both pages are gated to ``isAdmin`` on the
@@ -854,13 +852,11 @@ export type TenantsTenantsListQueryError = ErrorResponse
  *
  *   * ``read_permission = None`` → falls through to DRF's project-wide
  *     ``DEFAULT_PERMISSION_CLASSES = [IsAuthenticated]``. Every
- *     authenticated tenant user (office, gardener, member, customer)
- *     needs to read this because ``getSetting(...)`` from the
+ *     authenticated tenant user (office, staff, gardener, member,
+ *     customer) needs to read this because ``getSetting(...)`` from the
  *     TenantContext is consumed by sidebars and member/customer
- *     pages alike. Tenant operational fields (IBAN on invoices,
- *     email on PDF headers, ...) are already visible on the documents
- *     these users receive — exposing them via API to the same
- *     logged-in user is not a wider leak.
+ *     pages alike. ``get_serializer_class`` gives the bank details
+ *     only to the office tier.
  *   * ``write_permission = IsAdmin`` — only admins may change
  *     tenant config.
  *   * ``get_queryset`` scopes to the **current tenant only**, so
@@ -895,9 +891,9 @@ export function useTenantsTenantsList<TData = Awaited<ReturnType<typeof tenantsT
  *   * ``TenantContext`` re-fetches this **after login** to enrich
  *     the pre-login bootstrap data (which only carries the branding
  *     allowlist from ``CurrentTenantSerializer``) with operational
- *     fields — IBAN/BIC for invoice PDFs, contact info for PDF
- *     headers, the ``settings`` / ``current_settings`` overlays
- *     that ``getSetting(...)`` reads, etc.
+ *     fields — contact info for PDF headers, the ``settings`` /
+ *     ``current_settings`` overlays that ``getSetting(...)`` reads,
+ *     for the office tier the IBAN/BIC for invoice PDFs, etc.
  *   * ``ConfigurationGeneral`` / ``ConfigurationApp`` PATCH
  *     ``/api/tenants/tenants/<id>/`` to update branding / banking /
  *     contact fields. Both pages are gated to ``isAdmin`` on the
@@ -908,13 +904,11 @@ export function useTenantsTenantsList<TData = Awaited<ReturnType<typeof tenantsT
  *
  *   * ``read_permission = None`` → falls through to DRF's project-wide
  *     ``DEFAULT_PERMISSION_CLASSES = [IsAuthenticated]``. Every
- *     authenticated tenant user (office, gardener, member, customer)
- *     needs to read this because ``getSetting(...)`` from the
+ *     authenticated tenant user (office, staff, gardener, member,
+ *     customer) needs to read this because ``getSetting(...)`` from the
  *     TenantContext is consumed by sidebars and member/customer
- *     pages alike. Tenant operational fields (IBAN on invoices,
- *     email on PDF headers, ...) are already visible on the documents
- *     these users receive — exposing them via API to the same
- *     logged-in user is not a wider leak.
+ *     pages alike. ``get_serializer_class`` gives the bank details
+ *     only to the office tier.
  *   * ``write_permission = IsAdmin`` — only admins may change
  *     tenant config.
  *   * ``get_queryset`` scopes to the **current tenant only**, so
@@ -949,9 +943,9 @@ export function useTenantsTenantsList<TData = Awaited<ReturnType<typeof tenantsT
  *   * ``TenantContext`` re-fetches this **after login** to enrich
  *     the pre-login bootstrap data (which only carries the branding
  *     allowlist from ``CurrentTenantSerializer``) with operational
- *     fields — IBAN/BIC for invoice PDFs, contact info for PDF
- *     headers, the ``settings`` / ``current_settings`` overlays
- *     that ``getSetting(...)`` reads, etc.
+ *     fields — contact info for PDF headers, the ``settings`` /
+ *     ``current_settings`` overlays that ``getSetting(...)`` reads,
+ *     for the office tier the IBAN/BIC for invoice PDFs, etc.
  *   * ``ConfigurationGeneral`` / ``ConfigurationApp`` PATCH
  *     ``/api/tenants/tenants/<id>/`` to update branding / banking /
  *     contact fields. Both pages are gated to ``isAdmin`` on the
@@ -962,13 +956,11 @@ export function useTenantsTenantsList<TData = Awaited<ReturnType<typeof tenantsT
  *
  *   * ``read_permission = None`` → falls through to DRF's project-wide
  *     ``DEFAULT_PERMISSION_CLASSES = [IsAuthenticated]``. Every
- *     authenticated tenant user (office, gardener, member, customer)
- *     needs to read this because ``getSetting(...)`` from the
+ *     authenticated tenant user (office, staff, gardener, member,
+ *     customer) needs to read this because ``getSetting(...)`` from the
  *     TenantContext is consumed by sidebars and member/customer
- *     pages alike. Tenant operational fields (IBAN on invoices,
- *     email on PDF headers, ...) are already visible on the documents
- *     these users receive — exposing them via API to the same
- *     logged-in user is not a wider leak.
+ *     pages alike. ``get_serializer_class`` gives the bank details
+ *     only to the office tier.
  *   * ``write_permission = IsAdmin`` — only admins may change
  *     tenant config.
  *   * ``get_queryset`` scopes to the **current tenant only**, so
@@ -997,9 +989,9 @@ export function useTenantsTenantsList<TData = Awaited<ReturnType<typeof tenantsT
  *   * ``TenantContext`` re-fetches this **after login** to enrich
  *     the pre-login bootstrap data (which only carries the branding
  *     allowlist from ``CurrentTenantSerializer``) with operational
- *     fields — IBAN/BIC for invoice PDFs, contact info for PDF
- *     headers, the ``settings`` / ``current_settings`` overlays
- *     that ``getSetting(...)`` reads, etc.
+ *     fields — contact info for PDF headers, the ``settings`` /
+ *     ``current_settings`` overlays that ``getSetting(...)`` reads,
+ *     for the office tier the IBAN/BIC for invoice PDFs, etc.
  *   * ``ConfigurationGeneral`` / ``ConfigurationApp`` PATCH
  *     ``/api/tenants/tenants/<id>/`` to update branding / banking /
  *     contact fields. Both pages are gated to ``isAdmin`` on the
@@ -1010,13 +1002,11 @@ export function useTenantsTenantsList<TData = Awaited<ReturnType<typeof tenantsT
  *
  *   * ``read_permission = None`` → falls through to DRF's project-wide
  *     ``DEFAULT_PERMISSION_CLASSES = [IsAuthenticated]``. Every
- *     authenticated tenant user (office, gardener, member, customer)
- *     needs to read this because ``getSetting(...)`` from the
+ *     authenticated tenant user (office, staff, gardener, member,
+ *     customer) needs to read this because ``getSetting(...)`` from the
  *     TenantContext is consumed by sidebars and member/customer
- *     pages alike. Tenant operational fields (IBAN on invoices,
- *     email on PDF headers, ...) are already visible on the documents
- *     these users receive — exposing them via API to the same
- *     logged-in user is not a wider leak.
+ *     pages alike. ``get_serializer_class`` gives the bank details
+ *     only to the office tier.
  *   * ``write_permission = IsAdmin`` — only admins may change
  *     tenant config.
  *   * ``get_queryset`` scopes to the **current tenant only**, so
@@ -1058,9 +1048,9 @@ export function useTenantsTenantsList<TData = Awaited<ReturnType<typeof tenantsT
  *   * ``TenantContext`` re-fetches this **after login** to enrich
  *     the pre-login bootstrap data (which only carries the branding
  *     allowlist from ``CurrentTenantSerializer``) with operational
- *     fields — IBAN/BIC for invoice PDFs, contact info for PDF
- *     headers, the ``settings`` / ``current_settings`` overlays
- *     that ``getSetting(...)`` reads, etc.
+ *     fields — contact info for PDF headers, the ``settings`` /
+ *     ``current_settings`` overlays that ``getSetting(...)`` reads,
+ *     for the office tier the IBAN/BIC for invoice PDFs, etc.
  *   * ``ConfigurationGeneral`` / ``ConfigurationApp`` PATCH
  *     ``/api/tenants/tenants/<id>/`` to update branding / banking /
  *     contact fields. Both pages are gated to ``isAdmin`` on the
@@ -1071,13 +1061,11 @@ export function useTenantsTenantsList<TData = Awaited<ReturnType<typeof tenantsT
  *
  *   * ``read_permission = None`` → falls through to DRF's project-wide
  *     ``DEFAULT_PERMISSION_CLASSES = [IsAuthenticated]``. Every
- *     authenticated tenant user (office, gardener, member, customer)
- *     needs to read this because ``getSetting(...)`` from the
+ *     authenticated tenant user (office, staff, gardener, member,
+ *     customer) needs to read this because ``getSetting(...)`` from the
  *     TenantContext is consumed by sidebars and member/customer
- *     pages alike. Tenant operational fields (IBAN on invoices,
- *     email on PDF headers, ...) are already visible on the documents
- *     these users receive — exposing them via API to the same
- *     logged-in user is not a wider leak.
+ *     pages alike. ``get_serializer_class`` gives the bank details
+ *     only to the office tier.
  *   * ``write_permission = IsAdmin`` — only admins may change
  *     tenant config.
  *   * ``get_queryset`` scopes to the **current tenant only**, so
@@ -1148,9 +1136,9 @@ export type TenantsTenantsRetrieveQueryError = ErrorResponse
  *   * ``TenantContext`` re-fetches this **after login** to enrich
  *     the pre-login bootstrap data (which only carries the branding
  *     allowlist from ``CurrentTenantSerializer``) with operational
- *     fields — IBAN/BIC for invoice PDFs, contact info for PDF
- *     headers, the ``settings`` / ``current_settings`` overlays
- *     that ``getSetting(...)`` reads, etc.
+ *     fields — contact info for PDF headers, the ``settings`` /
+ *     ``current_settings`` overlays that ``getSetting(...)`` reads,
+ *     for the office tier the IBAN/BIC for invoice PDFs, etc.
  *   * ``ConfigurationGeneral`` / ``ConfigurationApp`` PATCH
  *     ``/api/tenants/tenants/<id>/`` to update branding / banking /
  *     contact fields. Both pages are gated to ``isAdmin`` on the
@@ -1161,13 +1149,11 @@ export type TenantsTenantsRetrieveQueryError = ErrorResponse
  *
  *   * ``read_permission = None`` → falls through to DRF's project-wide
  *     ``DEFAULT_PERMISSION_CLASSES = [IsAuthenticated]``. Every
- *     authenticated tenant user (office, gardener, member, customer)
- *     needs to read this because ``getSetting(...)`` from the
+ *     authenticated tenant user (office, staff, gardener, member,
+ *     customer) needs to read this because ``getSetting(...)`` from the
  *     TenantContext is consumed by sidebars and member/customer
- *     pages alike. Tenant operational fields (IBAN on invoices,
- *     email on PDF headers, ...) are already visible on the documents
- *     these users receive — exposing them via API to the same
- *     logged-in user is not a wider leak.
+ *     pages alike. ``get_serializer_class`` gives the bank details
+ *     only to the office tier.
  *   * ``write_permission = IsAdmin`` — only admins may change
  *     tenant config.
  *   * ``get_queryset`` scopes to the **current tenant only**, so
@@ -1203,9 +1189,9 @@ export function useTenantsTenantsRetrieve<TData = Awaited<ReturnType<typeof tena
  *   * ``TenantContext`` re-fetches this **after login** to enrich
  *     the pre-login bootstrap data (which only carries the branding
  *     allowlist from ``CurrentTenantSerializer``) with operational
- *     fields — IBAN/BIC for invoice PDFs, contact info for PDF
- *     headers, the ``settings`` / ``current_settings`` overlays
- *     that ``getSetting(...)`` reads, etc.
+ *     fields — contact info for PDF headers, the ``settings`` /
+ *     ``current_settings`` overlays that ``getSetting(...)`` reads,
+ *     for the office tier the IBAN/BIC for invoice PDFs, etc.
  *   * ``ConfigurationGeneral`` / ``ConfigurationApp`` PATCH
  *     ``/api/tenants/tenants/<id>/`` to update branding / banking /
  *     contact fields. Both pages are gated to ``isAdmin`` on the
@@ -1216,13 +1202,11 @@ export function useTenantsTenantsRetrieve<TData = Awaited<ReturnType<typeof tena
  *
  *   * ``read_permission = None`` → falls through to DRF's project-wide
  *     ``DEFAULT_PERMISSION_CLASSES = [IsAuthenticated]``. Every
- *     authenticated tenant user (office, gardener, member, customer)
- *     needs to read this because ``getSetting(...)`` from the
+ *     authenticated tenant user (office, staff, gardener, member,
+ *     customer) needs to read this because ``getSetting(...)`` from the
  *     TenantContext is consumed by sidebars and member/customer
- *     pages alike. Tenant operational fields (IBAN on invoices,
- *     email on PDF headers, ...) are already visible on the documents
- *     these users receive — exposing them via API to the same
- *     logged-in user is not a wider leak.
+ *     pages alike. ``get_serializer_class`` gives the bank details
+ *     only to the office tier.
  *   * ``write_permission = IsAdmin`` — only admins may change
  *     tenant config.
  *   * ``get_queryset`` scopes to the **current tenant only**, so
@@ -1258,9 +1242,9 @@ export function useTenantsTenantsRetrieve<TData = Awaited<ReturnType<typeof tena
  *   * ``TenantContext`` re-fetches this **after login** to enrich
  *     the pre-login bootstrap data (which only carries the branding
  *     allowlist from ``CurrentTenantSerializer``) with operational
- *     fields — IBAN/BIC for invoice PDFs, contact info for PDF
- *     headers, the ``settings`` / ``current_settings`` overlays
- *     that ``getSetting(...)`` reads, etc.
+ *     fields — contact info for PDF headers, the ``settings`` /
+ *     ``current_settings`` overlays that ``getSetting(...)`` reads,
+ *     for the office tier the IBAN/BIC for invoice PDFs, etc.
  *   * ``ConfigurationGeneral`` / ``ConfigurationApp`` PATCH
  *     ``/api/tenants/tenants/<id>/`` to update branding / banking /
  *     contact fields. Both pages are gated to ``isAdmin`` on the
@@ -1271,13 +1255,11 @@ export function useTenantsTenantsRetrieve<TData = Awaited<ReturnType<typeof tena
  *
  *   * ``read_permission = None`` → falls through to DRF's project-wide
  *     ``DEFAULT_PERMISSION_CLASSES = [IsAuthenticated]``. Every
- *     authenticated tenant user (office, gardener, member, customer)
- *     needs to read this because ``getSetting(...)`` from the
+ *     authenticated tenant user (office, staff, gardener, member,
+ *     customer) needs to read this because ``getSetting(...)`` from the
  *     TenantContext is consumed by sidebars and member/customer
- *     pages alike. Tenant operational fields (IBAN on invoices,
- *     email on PDF headers, ...) are already visible on the documents
- *     these users receive — exposing them via API to the same
- *     logged-in user is not a wider leak.
+ *     pages alike. ``get_serializer_class`` gives the bank details
+ *     only to the office tier.
  *   * ``write_permission = IsAdmin`` — only admins may change
  *     tenant config.
  *   * ``get_queryset`` scopes to the **current tenant only**, so
@@ -1307,9 +1289,9 @@ export function useTenantsTenantsRetrieve<TData = Awaited<ReturnType<typeof tena
  *   * ``TenantContext`` re-fetches this **after login** to enrich
  *     the pre-login bootstrap data (which only carries the branding
  *     allowlist from ``CurrentTenantSerializer``) with operational
- *     fields — IBAN/BIC for invoice PDFs, contact info for PDF
- *     headers, the ``settings`` / ``current_settings`` overlays
- *     that ``getSetting(...)`` reads, etc.
+ *     fields — contact info for PDF headers, the ``settings`` /
+ *     ``current_settings`` overlays that ``getSetting(...)`` reads,
+ *     for the office tier the IBAN/BIC for invoice PDFs, etc.
  *   * ``ConfigurationGeneral`` / ``ConfigurationApp`` PATCH
  *     ``/api/tenants/tenants/<id>/`` to update branding / banking /
  *     contact fields. Both pages are gated to ``isAdmin`` on the
@@ -1320,13 +1302,11 @@ export function useTenantsTenantsRetrieve<TData = Awaited<ReturnType<typeof tena
  *
  *   * ``read_permission = None`` → falls through to DRF's project-wide
  *     ``DEFAULT_PERMISSION_CLASSES = [IsAuthenticated]``. Every
- *     authenticated tenant user (office, gardener, member, customer)
- *     needs to read this because ``getSetting(...)`` from the
+ *     authenticated tenant user (office, staff, gardener, member,
+ *     customer) needs to read this because ``getSetting(...)`` from the
  *     TenantContext is consumed by sidebars and member/customer
- *     pages alike. Tenant operational fields (IBAN on invoices,
- *     email on PDF headers, ...) are already visible on the documents
- *     these users receive — exposing them via API to the same
- *     logged-in user is not a wider leak.
+ *     pages alike. ``get_serializer_class`` gives the bank details
+ *     only to the office tier.
  *   * ``write_permission = IsAdmin`` — only admins may change
  *     tenant config.
  *   * ``get_queryset`` scopes to the **current tenant only**, so
@@ -1369,9 +1349,9 @@ export function useTenantsTenantsRetrieve<TData = Awaited<ReturnType<typeof tena
  *   * ``TenantContext`` re-fetches this **after login** to enrich
  *     the pre-login bootstrap data (which only carries the branding
  *     allowlist from ``CurrentTenantSerializer``) with operational
- *     fields — IBAN/BIC for invoice PDFs, contact info for PDF
- *     headers, the ``settings`` / ``current_settings`` overlays
- *     that ``getSetting(...)`` reads, etc.
+ *     fields — contact info for PDF headers, the ``settings`` /
+ *     ``current_settings`` overlays that ``getSetting(...)`` reads,
+ *     for the office tier the IBAN/BIC for invoice PDFs, etc.
  *   * ``ConfigurationGeneral`` / ``ConfigurationApp`` PATCH
  *     ``/api/tenants/tenants/<id>/`` to update branding / banking /
  *     contact fields. Both pages are gated to ``isAdmin`` on the
@@ -1382,13 +1362,11 @@ export function useTenantsTenantsRetrieve<TData = Awaited<ReturnType<typeof tena
  *
  *   * ``read_permission = None`` → falls through to DRF's project-wide
  *     ``DEFAULT_PERMISSION_CLASSES = [IsAuthenticated]``. Every
- *     authenticated tenant user (office, gardener, member, customer)
- *     needs to read this because ``getSetting(...)`` from the
+ *     authenticated tenant user (office, staff, gardener, member,
+ *     customer) needs to read this because ``getSetting(...)`` from the
  *     TenantContext is consumed by sidebars and member/customer
- *     pages alike. Tenant operational fields (IBAN on invoices,
- *     email on PDF headers, ...) are already visible on the documents
- *     these users receive — exposing them via API to the same
- *     logged-in user is not a wider leak.
+ *     pages alike. ``get_serializer_class`` gives the bank details
+ *     only to the office tier.
  *   * ``write_permission = IsAdmin`` — only admins may change
  *     tenant config.
  *   * ``get_queryset`` scopes to the **current tenant only**, so
@@ -1468,9 +1446,9 @@ id: string;data: TenantRequest}
  *   * ``TenantContext`` re-fetches this **after login** to enrich
  *     the pre-login bootstrap data (which only carries the branding
  *     allowlist from ``CurrentTenantSerializer``) with operational
- *     fields — IBAN/BIC for invoice PDFs, contact info for PDF
- *     headers, the ``settings`` / ``current_settings`` overlays
- *     that ``getSetting(...)`` reads, etc.
+ *     fields — contact info for PDF headers, the ``settings`` /
+ *     ``current_settings`` overlays that ``getSetting(...)`` reads,
+ *     for the office tier the IBAN/BIC for invoice PDFs, etc.
  *   * ``ConfigurationGeneral`` / ``ConfigurationApp`` PATCH
  *     ``/api/tenants/tenants/<id>/`` to update branding / banking /
  *     contact fields. Both pages are gated to ``isAdmin`` on the
@@ -1481,13 +1459,11 @@ id: string;data: TenantRequest}
  *
  *   * ``read_permission = None`` → falls through to DRF's project-wide
  *     ``DEFAULT_PERMISSION_CLASSES = [IsAuthenticated]``. Every
- *     authenticated tenant user (office, gardener, member, customer)
- *     needs to read this because ``getSetting(...)`` from the
+ *     authenticated tenant user (office, staff, gardener, member,
+ *     customer) needs to read this because ``getSetting(...)`` from the
  *     TenantContext is consumed by sidebars and member/customer
- *     pages alike. Tenant operational fields (IBAN on invoices,
- *     email on PDF headers, ...) are already visible on the documents
- *     these users receive — exposing them via API to the same
- *     logged-in user is not a wider leak.
+ *     pages alike. ``get_serializer_class`` gives the bank details
+ *     only to the office tier.
  *   * ``write_permission = IsAdmin`` — only admins may change
  *     tenant config.
  *   * ``get_queryset`` scopes to the **current tenant only**, so
@@ -1522,9 +1498,9 @@ export const useTenantsTenantsUpdate = <TError = ErrorResponse,
  *   * ``TenantContext`` re-fetches this **after login** to enrich
  *     the pre-login bootstrap data (which only carries the branding
  *     allowlist from ``CurrentTenantSerializer``) with operational
- *     fields — IBAN/BIC for invoice PDFs, contact info for PDF
- *     headers, the ``settings`` / ``current_settings`` overlays
- *     that ``getSetting(...)`` reads, etc.
+ *     fields — contact info for PDF headers, the ``settings`` /
+ *     ``current_settings`` overlays that ``getSetting(...)`` reads,
+ *     for the office tier the IBAN/BIC for invoice PDFs, etc.
  *   * ``ConfigurationGeneral`` / ``ConfigurationApp`` PATCH
  *     ``/api/tenants/tenants/<id>/`` to update branding / banking /
  *     contact fields. Both pages are gated to ``isAdmin`` on the
@@ -1535,13 +1511,11 @@ export const useTenantsTenantsUpdate = <TError = ErrorResponse,
  *
  *   * ``read_permission = None`` → falls through to DRF's project-wide
  *     ``DEFAULT_PERMISSION_CLASSES = [IsAuthenticated]``. Every
- *     authenticated tenant user (office, gardener, member, customer)
- *     needs to read this because ``getSetting(...)`` from the
+ *     authenticated tenant user (office, staff, gardener, member,
+ *     customer) needs to read this because ``getSetting(...)`` from the
  *     TenantContext is consumed by sidebars and member/customer
- *     pages alike. Tenant operational fields (IBAN on invoices,
- *     email on PDF headers, ...) are already visible on the documents
- *     these users receive — exposing them via API to the same
- *     logged-in user is not a wider leak.
+ *     pages alike. ``get_serializer_class`` gives the bank details
+ *     only to the office tier.
  *   * ``write_permission = IsAdmin`` — only admins may change
  *     tenant config.
  *   * ``get_queryset`` scopes to the **current tenant only**, so
@@ -1621,9 +1595,9 @@ id: string;data?: PatchedTenantRequest}
  *   * ``TenantContext`` re-fetches this **after login** to enrich
  *     the pre-login bootstrap data (which only carries the branding
  *     allowlist from ``CurrentTenantSerializer``) with operational
- *     fields — IBAN/BIC for invoice PDFs, contact info for PDF
- *     headers, the ``settings`` / ``current_settings`` overlays
- *     that ``getSetting(...)`` reads, etc.
+ *     fields — contact info for PDF headers, the ``settings`` /
+ *     ``current_settings`` overlays that ``getSetting(...)`` reads,
+ *     for the office tier the IBAN/BIC for invoice PDFs, etc.
  *   * ``ConfigurationGeneral`` / ``ConfigurationApp`` PATCH
  *     ``/api/tenants/tenants/<id>/`` to update branding / banking /
  *     contact fields. Both pages are gated to ``isAdmin`` on the
@@ -1634,13 +1608,11 @@ id: string;data?: PatchedTenantRequest}
  *
  *   * ``read_permission = None`` → falls through to DRF's project-wide
  *     ``DEFAULT_PERMISSION_CLASSES = [IsAuthenticated]``. Every
- *     authenticated tenant user (office, gardener, member, customer)
- *     needs to read this because ``getSetting(...)`` from the
+ *     authenticated tenant user (office, staff, gardener, member,
+ *     customer) needs to read this because ``getSetting(...)`` from the
  *     TenantContext is consumed by sidebars and member/customer
- *     pages alike. Tenant operational fields (IBAN on invoices,
- *     email on PDF headers, ...) are already visible on the documents
- *     these users receive — exposing them via API to the same
- *     logged-in user is not a wider leak.
+ *     pages alike. ``get_serializer_class`` gives the bank details
+ *     only to the office tier.
  *   * ``write_permission = IsAdmin`` — only admins may change
  *     tenant config.
  *   * ``get_queryset`` scopes to the **current tenant only**, so

@@ -21,7 +21,7 @@
     "tenant_language": "Language",
     "tenant_language_desc": "Which language does the farm work in? It is the default for emails and new user accounts. If there are customized email templates or consent documents, they apply to this language and have to be set up again after a switch.",
     "iban": "IBAN",
-    "iban_desc": "Which account do members and resellers pay into? Enter the farm's IBAN here. Members' direct debits are collected into this account (the pain.008 SEPA file), and it is printed on the invoices to resellers, with a QR code for paying, and in their invoice emails.",
+    "iban_desc": "Which account do members and resellers pay into? Enter the farm's IBAN here. Members' direct debits are collected into this account (the pain.008 SEPA file), and it is printed on the invoices to resellers, with a QR code for paying when they are in euros, and in their invoice emails.",
     "sepa_creditor_id": "SEPA creditor ID",
     "sepa_creditor_id_desc": "Are payments collected by SEPA Direct Debit? For that the farm needs a creditor identifier, e.g. \"DE98ZZZ09999999999\". Without it no direct debit file (pain.008) can be created; without direct debit, leave it empty.",
     "sepa_creditor_name": "SEPA creditor name",
@@ -60,7 +60,7 @@
   },
   "bank_account": {
     "title": "Bank account",
-    "iban_desc": "Which account do resellers pay their invoices into? Enter the farm's IBAN here. It is printed on the invoices to resellers, with a QR code for paying, and in their invoice emails.",
+    "iban_desc": "Which account do resellers pay their invoices into? Enter the farm's IBAN here. It is printed on the invoices to resellers, with a QR code for paying when they are in euros, and in their invoice emails.",
     "bic_desc": "Which bank holds the account above? Enter its BIC here, 8 or 11 characters, e.g. \"COBADEFFXXX\". With the IBAN it goes into the invoice emails to resellers and the invoices' ZUGFeRD data."
   },
   "sepa": {

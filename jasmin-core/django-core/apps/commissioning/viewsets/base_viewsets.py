@@ -134,6 +134,23 @@ class OpenDocumentLinesMixin:
         instance.delete()
 
 
+class RefetchForResponseMixin:
+    if TYPE_CHECKING:
+
+        def get_queryset(self) -> QuerySet: ...
+
+    def refetch_for_response(self, instance: Any) -> Any:
+        """Reload a mutated instance through ``get_queryset()`` so the
+        serialized response carries the annotations / ``select_related`` the
+        list-and-detail queryset adds (the raw instance returned by
+        ``serializer.save()`` lacks them). Returns ``None`` if the row vanished
+        (e.g. deleted concurrently).
+
+        On the method rather than the mixin class: drf-spectacular publishes a
+        class docstring as the description of the viewset's operations."""
+        return self.get_queryset().filter(id=instance.id).first()
+
+
 def serializer_model(serializer_class: Any) -> type[Any]:
     """Return the model a viewset's ``ModelSerializer`` is bound to.
 

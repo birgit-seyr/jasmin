@@ -16,6 +16,9 @@
  * HTTP 500. Coercing here turns malformed input into a clean 400. Int
  * bounds mirror the query-param catalogue (year / delivery_week /
  * day_number).
+ *
+ * The harvesting, packing, washing and cleaning days count only when the
+ * crate begins the order.
  */
 export interface CrateOrderContentCreateRequest {
   /** @minLength 1 */
@@ -55,4 +58,28 @@ export interface CrateOrderContentCreateRequest {
      * @nullable
      */
   note?: string | null;
+  /**
+     * @minimum 0
+     * @maximum 6
+     * @nullable
+     */
+  harvesting_day?: number | null;
+  /**
+     * @minimum 0
+     * @maximum 6
+     * @nullable
+     */
+  packing_day?: number | null;
+  /**
+     * @minimum 0
+     * @maximum 6
+     * @nullable
+     */
+  washing_day?: number | null;
+  /**
+     * @minimum 0
+     * @maximum 6
+     * @nullable
+     */
+  cleaning_day?: number | null;
 }

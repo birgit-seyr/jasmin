@@ -11,12 +11,13 @@ import type { TenantNonStaffReadSettings } from './tenantNonStaffReadSettings';
 
 /**
  * Narrowed tenant payload for reads outside the office tier (member,
- * customer, gardener).
+ * customer, staff, gardener).
  *
  * Carries everything those UIs actually consume:
  *
  *   * Identity + branding: ``id``, ``schema_name``, ``name``,
- *     ``description``, ``logo``, ``bio_logo``, ``is_active``
+ *     ``description``, ``logo``, ``bio_logo``, ``is_active``,
+ *     ``created_at``
  *   * Locale / formatting: ``tenant_language``, ``currency``,
  *     ``timezone``, ``date_format``, ``time_format``, ``csv_format``,
  *     ``number_locale``
@@ -34,18 +35,18 @@ import type { TenantNonStaffReadSettings } from './tenantNonStaffReadSettings';
  *     ``auditing_association``, ``professional_association``,
  *     ``legal_notice_extra_html``
  *   * Settings overlay: ``settings`` / ``current_settings`` (so
- *     ``useTenant().getSetting(...)`` works the same as for staff)
+ *     ``useTenant().getSetting(...)`` works the same as for the office)
  *
- * Deliberately omitted (office/admin-only; no member, customer or
+ * Deliberately omitted (office/admin-only; no member, customer, staff or
  * gardener page reads them off the tenant), among them:
  *
  *   * Banking: ``iban``, ``sepa_creditor_id``, ``sepa_creditor_name``,
  *     ``sepa_creditor_bic``
  *   * Operational-internal: ``email_for_orders``,
  *     ``fiscal_year_start_month``, the HR system addresses,
- *     ``created_at``, ``updated_at``
+ *     ``updated_at``
  *
- * If a future member/customer/gardener feature needs one of those, surface it
+ * If a future feature outside the office tier needs one of those, surface it
  * via a dedicated endpoint (e.g. an explicit "SEPA mandate context"
  * response) rather than widening this serializer.
  */
@@ -63,6 +64,7 @@ export interface TenantNonStaffRead {
   bio_logo?: string | null;
   readonly app_icon_version: string;
   is_active?: boolean;
+  readonly created_at: string;
   /** @maxLength 8 */
   tenant_language?: string;
   /** @maxLength 8 */

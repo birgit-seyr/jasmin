@@ -41,8 +41,7 @@ logger = logging.getLogger(__name__)
 # Background-job task failures are logged here. Use the "tasks" logger (which
 # settings.LOGGING wires to the app_file handler) rather than this module's
 # __name__ logger, which isn't configured and would propagate to root — i.e.
-# the failure traceback would miss logs/app.log. This matches where the task
-# bodies logged their failures before run_job centralized the lifecycle.
+# the failure traceback would miss logs/app.log.
 _task_logger = logging.getLogger("tasks")
 
 

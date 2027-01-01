@@ -161,7 +161,7 @@ _ANONYMOUS_SURFACE: dict[str, frozenset[str]] = {
     # WILDCARD over ShareTypeVariation. ``picture`` is a signed media URL the
     # public registration wizard renders; ``capacity`` / ``capacity_by_week``
     # are masked for anonymous callers, ``components`` / ``is_component`` (how
-    # the farm packs its sizes) left out.
+    # the farm packs its sizes) and ``has_deliveries`` left out.
     "ShareTypeVariationViewSet": frozenset(
         {
             "active_net_price_per_delivery",
@@ -178,6 +178,7 @@ _ANONYMOUS_SURFACE: dict[str, frozenset[str]] = {
             "components",
             "default_optin_state",
             "description",
+            "has_deliveries",
             "has_open_ended_subscription",
             "id",
             "is_component",
@@ -393,6 +394,34 @@ class TestAnonymousTenantPayload:
 
         assert payload["number_locale"] == "en-US"
         assert "settings" not in payload
+
+    def test_a_farm_without_a_settings_row_gets_the_models_defaults(
+        self, tenant, monkeypatch
+    ):
+        from apps.shared.tenants.models import TenantSettings
+        from apps.shared.tenants.serializers import CurrentTenantSerializer
+
+        TenantSettings.objects.filter(tenant=tenant).delete()
+        # A default of its own, which no copy of the model's defaults has.
+        minimum = TenantSettings._meta.get_field("min_number_coop_shares")
+        monkeypatch.setattr(minimum, "_get_default", lambda: 7)
+
+        payload = CurrentTenantSerializer(tenant).data
+
+        # The sentence and the two terms are never null in the payload.
+        filled = {"info_sentence_about_coop_shares", "station_term", "share_term"}
+        defaults = {
+            name: value
+            for name, value in TenantSettings().to_dict().items()
+            if name in payload and name not in filled
+        }
+        assert defaults["min_number_coop_shares"] == 7
+        assert {name: payload[name] for name in defaults} == defaults
+        assert {name: payload[name] for name in filled} == {
+            "info_sentence_about_coop_shares": "",
+            "station_term": "delivery_station",
+            "share_term": "share_type",
+        }
 
 
 # --------------------------------------------------------------------------- #

@@ -29,6 +29,7 @@ from ..errors import (
     VirtualComponentNotPhysical,
 )
 from ..models import (
+    ShareDelivery,
     ShareType,
     ShareTypeVariation,
     ShareTypeVariationGrossPrice,
@@ -45,6 +46,7 @@ from ..serializers import (
 )
 from ..services.additional_share_policy import subscriptions_holding
 from ..services.imported_demand_release import release_imported_demand_after
+from ..services.optin_service import refuse_optin_change_in_use
 from ..services.recompute import (
     recompute_chain_shares,
     recompute_chains_with_virtual_demand,
@@ -448,6 +450,9 @@ class ShareTypeVariationViewSet(
             active_target_weight=active_target_weight(
                 active_at_date or timezone.localdate()
             ),
+            has_deliveries=Exists(
+                ShareDelivery.objects.filter(share__share_type_variation=OuterRef("pk"))
+            ),
         )
 
         queryset = queryset.annotate(
@@ -470,6 +475,10 @@ class ShareTypeVariationViewSet(
         valid_until = serializer.validated_data.get("valid_until")
         if valid_until is not None and not host_capabilities()["manual_share_import"]:
             release_imported_demand_after(valid_until, share_type_variation_id=old.pk)
+        # The dialog sends the whole row, so only a changed value is refused.
+        was_optin = old.requires_optin
+        if serializer.validated_data.get("requires_optin", was_optin) != was_optin:
+            refuse_optin_change_in_use(old.pk)
         new = serializer.save()
         if (new.share_type_id, new.size, new.valid_from, new.valid_until) != placement:
             recompute_chains_with_virtual_demand(old_chain | {new.pk})

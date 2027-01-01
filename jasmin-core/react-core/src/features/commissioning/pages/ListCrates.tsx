@@ -168,6 +168,8 @@ export default function ListCrates() {
         initialData={list.filteredData}
         savedRowLeavesList={list.savedRowLeavesList}
         loading={list.isLoading}
+        loadError={list.loadError}
+        onRetry={list.invalidate}
         onSaveSuccess={list.onSaveSuccess}
         onDeleteSuccess={list.onDeleteSuccess}
         customEdit={list.customEdit}

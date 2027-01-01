@@ -115,7 +115,14 @@ _EMAIL_HTML_CLEANER = nh3.Cleaner(
 
 
 def sanitize_rich_text(html: str) -> str:
-    """``html`` with only the markup the rich-text editor produces."""
+    """``html`` with only the markup the rich-text editor produces.
+
+    Without a ``<`` there is no markup, and the text stays as it is: the cleaner
+    would respell its ``&`` as ``&amp;``, and a host application finds the share
+    sizes it synced by their exact description.
+    """
+    if "<" not in html:
+        return html
     return _RICH_TEXT_CLEANER.clean(html)
 
 

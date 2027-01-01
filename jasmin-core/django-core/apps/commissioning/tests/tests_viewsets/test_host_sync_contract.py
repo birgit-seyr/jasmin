@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import csv
 import datetime
+import importlib
 import io
 from datetime import date, time
 from decimal import Decimal
@@ -20,6 +21,7 @@ from typing import Any
 
 import pytest
 import time_machine
+from django.apps import apps as django_apps
 from rest_framework.test import APIRequestFactory, force_authenticate
 
 from apps.commissioning.errors import ShareImportFileAlreadyUsed
@@ -59,6 +61,10 @@ from apps.commissioning.viewsets.variation_prices_and_weights_viewsets import (
 )
 from apps.shared.tenants.models import Tenant
 from apps.shared.tenants.viewsets import TenantViewSet
+
+rich_text_migration = importlib.import_module(
+    "apps.commissioning.migrations.0060_clean_stored_rich_texts"
+)
 
 # Wednesday of ISO week 10. The sync creates a delivery day and a station day
 # from the next Monday, the first it may start one on, and then moves its start
@@ -251,6 +257,14 @@ def _import_week(sync: Sync, data: bytes, week: int = 10) -> ShareImportBatch:
     return ShareImportService.apply(batch, outcome.rows, applied_by=sync.user)
 
 
+def _sizes_by_key() -> dict[tuple[str, str | None], str]:
+    """The sizes by what the sync looks them up with on every run."""
+    return {
+        (size.share_type.name, size.description): size.pk
+        for size in ShareTypeVariation.objects.select_related("share_type")
+    }
+
+
 def _later_size(sync: Sync, synced: dict[str, str]) -> str:
     """A second size of the synced share type that starts next week."""
     return sync.create(
@@ -324,6 +338,35 @@ class TestTheHostsSync:
         assert ExternalCodeMapping.objects.filter(
             pk=synced["variation_mapping"], internal_id=synced["variation"]
         ).exists()
+
+    def test_it_finds_a_size_named_with_an_ampersand_again(self, sync, synced):
+        """The sync recognises a size by its share type's name and its
+        description, which is the product's name in the host."""
+        size = sync.create(
+            ShareTypeVariationViewSet,
+            {
+                "share_type": synced["share_type"],
+                "variation_type": ShareTypeVariation.VariationType.PHYSICAL,
+                "size": ShareTypeVariationSizeOptions.L,
+                "valid_from": CREATED_MONDAY,
+                "description": "L-Anteil Obst & Gemüse",
+            },
+        )
+
+        assert _sizes_by_key().get(("Ernteanteil", "L-Anteil Obst & Gemüse")) == size
+
+    def test_the_cleaning_of_stored_texts_keeps_a_size_it_finds(self, synced):
+        """A host that updates past this migration already holds its sizes."""
+        ShareTypeVariation.objects.filter(pk=synced["variation"]).update(
+            description="M-Anteil Obst & Gemüse"
+        )
+
+        rich_text_migration.clean_stored_rich_texts(django_apps, None)
+
+        assert (
+            _sizes_by_key().get(("Ernteanteil", "M-Anteil Obst & Gemüse"))
+            == synced["variation"]
+        )
 
     def test_it_writes_the_farms_details_onto_the_tenant(self, sync, tenant):
         details = {

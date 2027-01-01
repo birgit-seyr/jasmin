@@ -53,7 +53,7 @@ export const shareColumn = (
   share_type_name: name,
   size,
   size_name: sizeName,
-  display_name: `${name} - ${sizeName || size}`,
+  display_name: `${name} ${sizeName || size}`,
   key: `variation_var-${shareType}-${size}`,
 });
 

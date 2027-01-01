@@ -62,7 +62,7 @@ export default function SupportTicketModal({
         onCreated?.(ticket.id ?? "");
         onClose();
       },
-      onError: (err) => notify.error(getErrorMessage(err)),
+      onError: (err) => notify.error(getErrorMessage(err, t("common.action_failed"))),
     },
   });
 

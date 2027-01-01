@@ -21,7 +21,7 @@
     "tenant_language": "Sprache",
     "tenant_language_desc": "In welcher Sprache arbeitet der Hof? Sie ist die Vorgabe für E-Mails und neue Benutzerkonten. Gibt es angepasste E-Mail-Vorlagen oder Einwilligungsdokumente, gelten sie für diese Sprache und müssen nach einem Wechsel neu angelegt werden.",
     "iban": "IBAN",
-    "iban_desc": "Auf welches Konto zahlen Mitglieder und Wiederverkäufer? Hier die IBAN des Hofs eintragen. Die Lastschriften der Mitglieder gehen auf dieses Konto (SEPA-Datei pain.008), und sie steht auf den Rechnungen an Wiederverkäufer, mit QR-Code zum Bezahlen, und in deren Rechnungs-E-Mails.",
+    "iban_desc": "Auf welches Konto zahlen Mitglieder und Wiederverkäufer? Hier die IBAN des Hofs eintragen. Die Lastschriften der Mitglieder gehen auf dieses Konto (SEPA-Datei pain.008), und sie steht auf den Rechnungen an Wiederverkäufer, bei Rechnungen in Euro mit QR-Code zum Bezahlen, und in deren Rechnungs-E-Mails.",
     "sepa_creditor_id": "SEPA-Gläubiger-ID",
     "sepa_creditor_id_desc": "Werden Beiträge per SEPA-Lastschrift eingezogen? Dafür braucht der Hof eine Gläubiger-Identifikationsnummer, z. B. „DE98ZZZ09999999999“. Ohne sie lässt sich keine Lastschriftdatei (pain.008) erstellen; ohne Lastschrift bleibt das Feld leer.",
     "sepa_creditor_name": "SEPA-Gläubigername",
@@ -60,7 +60,7 @@
   },
   "bank_account": {
     "title": "Bankverbindung",
-    "iban_desc": "Auf welches Konto zahlen Wiederverkäufer ihre Rechnungen? Hier die IBAN des Hofs eintragen. Die IBAN steht auf den Rechnungen an Wiederverkäufer, mit QR-Code zum Bezahlen, und in deren Rechnungs-E-Mails.",
+    "iban_desc": "Auf welches Konto zahlen Wiederverkäufer ihre Rechnungen? Hier die IBAN des Hofs eintragen. Die IBAN steht auf den Rechnungen an Wiederverkäufer, bei Rechnungen in Euro mit QR-Code zum Bezahlen, und in deren Rechnungs-E-Mails.",
     "bic_desc": "Bei welcher Bank liegt das Konto oben? Die BIC dieser Bank hier eintragen, 8 oder 11 Zeichen, z. B. „COBADEFFXXX“. Mit der IBAN steht sie in den Rechnungs-E-Mails an Wiederverkäufer und in den Rechnungsdaten (ZUGFeRD)."
   },
   "sepa": {

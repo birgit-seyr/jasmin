@@ -23,6 +23,10 @@ export interface HarvestBulkSetAsExpectedItemRequest {
      * @maximum 53
      */
   delivery_week: number;
+  /**
+     * @minimum 0
+     * @maximum 6
+     */
   day_number: number;
   /** @pattern ^-?\d{0,8}(?:\.\d{0,2})?$ */
   theoretical_harvest_amount: string;

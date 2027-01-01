@@ -36,6 +36,5 @@ export const useShareArticles = (params: UseShareArticlesParams = {}) => {
     shareArticles,
     loading: source.isLoading,
     error: source.error,
-    refetch: source.refetch,
   };
 };

@@ -170,6 +170,8 @@ class ShareTypeVariationSerializer(
     # datepicker disables Sundays before the max (and all dates when open-ended).
     subscriptions_valid_until_max = serializers.SerializerMethodField()
     has_open_ended_subscription = serializers.SerializerMethodField()
+    # Annotated by the viewset's ``get_queryset``; a row just created has none.
+    has_deliveries = serializers.BooleanField(read_only=True, default=False)
 
     class Meta:
         model = ShareTypeVariation

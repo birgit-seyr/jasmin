@@ -209,6 +209,17 @@ describe("ListMarketArticles", () => {
     expect(within(honey).getByText("7,00 % (1)")).toBeInTheDocument();
   });
 
+  it("says when the PLUs fail to load, and loads them on a retry", async () => {
+    api.list.mockRejectedValueOnce(new Error("Network Error"));
+    const { user } = renderList();
+    expect(await screen.findByText("table.load_failed_title")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "table.retry" }));
+
+    expect(await screen.findByText("Elstar apple")).toBeInTheDocument();
+    expect(screen.queryByText("table.load_failed_title")).not.toBeInTheDocument();
+  });
+
   it("adds a PLU without article and leaves its scale code to the server", async () => {
     const { user } = renderList();
     await screen.findByText("Topaz apple");

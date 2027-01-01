@@ -143,7 +143,7 @@ function AdvancedRightsFooter({
       });
       downloadBlob(blob, "my-personal-data.json");
     } catch (error) {
-      notify.error(getErrorMessage(error));
+      notify.error(getErrorMessage(error, t("common.action_failed")));
     } finally {
       setExporting(false);
     }

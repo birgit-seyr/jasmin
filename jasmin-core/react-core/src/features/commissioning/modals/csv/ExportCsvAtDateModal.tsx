@@ -1,6 +1,6 @@
 import { useState, useCallback, useMemo } from "react";
 import { Modal, DatePicker, Button } from "antd";
-import { EmptyHint, LoadingState } from "@shared/ui";
+import { EmptyHint, LoadFailedAlert, LoadingState } from "@shared/ui";
 import { DownloadIcon } from "@shared/icons";
 import { useTranslation } from "react-i18next";
 import dayjs, { Dayjs } from "dayjs";
@@ -27,12 +27,16 @@ export interface ExportCsvColumn extends PriceColumn {
 
 /**
  * Supplier hook: given the loaded date (or null before Load), returns the CSV
- * row stream and its loading flag. Each consumer wires its own generated
- * `useXxxList` query (and any client-side merge / filter) here.
+ * row stream, null until all of it is there, and how its loading went. Each
+ * consumer wires its own generated `useXxxList` query (and any client-side
+ * merge / filter) here.
  */
 export type UseRowsAtDate = (loadedDate: string | null) => {
   rows: Record<string, unknown>[] | null;
   isLoading: boolean;
+  /** The rows couldn't be loaded, so there is nothing to export. */
+  loadFailed: boolean;
+  refetch: () => void;
 };
 
 export interface ExportCsvAtDateModalProps {
@@ -72,7 +76,12 @@ export default function ExportCsvAtDateModal({
   const [selectedDate, setSelectedDate] = useState<Dayjs>(dayjs());
   const [loadedDate, setLoadedDate] = useState<string | null>(null);
 
-  const { rows: rawRows, isLoading: loading } = useRows(loadedDate);
+  const {
+    rows: rawRows,
+    isLoading: loading,
+    loadFailed,
+    refetch,
+  } = useRows(loadedDate);
 
   const rows = useMemo<Record<string, unknown>[] | null>(
     () => (loadedDate ? rawRows : null),
@@ -144,6 +153,12 @@ export default function ExportCsvAtDateModal({
       </div>
 
       {loading && <LoadingState />}
+
+      {/* A failed query stays failed when the dialog closes, so a reopened
+          one says nothing before Load. */}
+      {!loading && loadedDate && loadFailed && (
+        <LoadFailedAlert onRetry={refetch} />
+      )}
 
       {!loading && rows && rows.length === 0 && (
         <EmptyHint>{t("common.no_data")}</EmptyHint>

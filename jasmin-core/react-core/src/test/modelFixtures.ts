@@ -97,6 +97,7 @@ export function makeShareTypeVariation(
     capacity_by_week: null,
     subscriptions_valid_until_max: null,
     has_open_ended_subscription: false,
+    has_deliveries: false,
     physical_components: [],
     is_component: false,
     components: [],

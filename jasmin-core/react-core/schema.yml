@@ -1523,7 +1523,8 @@ paths:
       description: Cancel a confirmed subscription with effect from `effective_at`
         (YYYY-MM-DD). Truncates the term, deletes future ShareDeliveries, drops PLANNED
         charges past the new end and re-plans the rest. ISSUED/PAID/FAILED/WAIVED
-        charges are never touched.
+        charges are never touched. An unconfirmed renewal is deleted; a confirmed
+        one is withdrawn only with `cancel_renewal`.
       parameters:
       - in: path
         name: id
@@ -1544,6 +1545,9 @@ paths:
                   format: date
                 reason:
                   type: string
+                cancel_renewal:
+                  type: boolean
+                  default: false
               required:
               - effective_at
       security:
@@ -28508,53 +28512,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Error response.
-    delete:
-      operationId: payments_billing_profiles_destroy
-      description: |-
-        Members read their own profile; office, admin and management read every
-        profile. Writes here are office-only: a member signs their own mandate
-        through ``MySepaMandateView``.
-
-        Edits that touch any of the SEPA-mandate fields require step-up
-        auth, because rewriting IBAN / mandate-reference could redirect a
-        member's direct-debit money to an attacker-controlled account.
-        ``is_active`` is included too: toggling it has direct payment
-        consequences — it gates ``create_run`` eligibility and re-enables /
-        disables collection on the mandate — so flipping it must not be a
-        silent, un-stepped-up PATCH. Only ``notes`` PATCHes without prompting.
-      summary: Delete a billing profile (Office only)
-      parameters:
-      - in: path
-        name: id
-        schema:
-          type: string
-        description: Ein eindeutiger Wert, der billing profile identifiziert.
-        required: true
-      tags:
-      - Payments — Billing profiles
-      security:
-      - tenantBoundJwtAuth: []
-      responses:
-        '204':
-          description: No response body
-        '401':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Error response.
-        '403':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Error response.
-        '404':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Error response.
   /api/payments/billing_profiles/{id}/replace_mandate/:
     post:
       operationId: payments_billing_profiles_replace_mandate_create
@@ -30864,9 +30821,9 @@ paths:
           * ``TenantContext`` re-fetches this **after login** to enrich
             the pre-login bootstrap data (which only carries the branding
             allowlist from ``CurrentTenantSerializer``) with operational
-            fields — IBAN/BIC for invoice PDFs, contact info for PDF
-            headers, the ``settings`` / ``current_settings`` overlays
-            that ``getSetting(...)`` reads, etc.
+            fields — contact info for PDF headers, the ``settings`` /
+            ``current_settings`` overlays that ``getSetting(...)`` reads,
+            for the office tier the IBAN/BIC for invoice PDFs, etc.
           * ``ConfigurationGeneral`` / ``ConfigurationApp`` PATCH
             ``/api/tenants/tenants/<id>/`` to update branding / banking /
             contact fields. Both pages are gated to ``isAdmin`` on the
@@ -30877,13 +30834,11 @@ paths:
 
           * ``read_permission = None`` → falls through to DRF's project-wide
             ``DEFAULT_PERMISSION_CLASSES = [IsAuthenticated]``. Every
-            authenticated tenant user (office, gardener, member, customer)
-            needs to read this because ``getSetting(...)`` from the
+            authenticated tenant user (office, staff, gardener, member,
+            customer) needs to read this because ``getSetting(...)`` from the
             TenantContext is consumed by sidebars and member/customer
-            pages alike. Tenant operational fields (IBAN on invoices,
-            email on PDF headers, ...) are already visible on the documents
-            these users receive — exposing them via API to the same
-            logged-in user is not a wider leak.
+            pages alike. ``get_serializer_class`` gives the bank details
+            only to the office tier.
           * ``write_permission = IsAdmin`` — only admins may change
             tenant config.
           * ``get_queryset`` scopes to the **current tenant only**, so
@@ -30929,9 +30884,9 @@ paths:
           * ``TenantContext`` re-fetches this **after login** to enrich
             the pre-login bootstrap data (which only carries the branding
             allowlist from ``CurrentTenantSerializer``) with operational
-            fields — IBAN/BIC for invoice PDFs, contact info for PDF
-            headers, the ``settings`` / ``current_settings`` overlays
-            that ``getSetting(...)`` reads, etc.
+            fields — contact info for PDF headers, the ``settings`` /
+            ``current_settings`` overlays that ``getSetting(...)`` reads,
+            for the office tier the IBAN/BIC for invoice PDFs, etc.
           * ``ConfigurationGeneral`` / ``ConfigurationApp`` PATCH
             ``/api/tenants/tenants/<id>/`` to update branding / banking /
             contact fields. Both pages are gated to ``isAdmin`` on the
@@ -30942,13 +30897,11 @@ paths:
 
           * ``read_permission = None`` → falls through to DRF's project-wide
             ``DEFAULT_PERMISSION_CLASSES = [IsAuthenticated]``. Every
-            authenticated tenant user (office, gardener, member, customer)
-            needs to read this because ``getSetting(...)`` from the
+            authenticated tenant user (office, staff, gardener, member,
+            customer) needs to read this because ``getSetting(...)`` from the
             TenantContext is consumed by sidebars and member/customer
-            pages alike. Tenant operational fields (IBAN on invoices,
-            email on PDF headers, ...) are already visible on the documents
-            these users receive — exposing them via API to the same
-            logged-in user is not a wider leak.
+            pages alike. ``get_serializer_class`` gives the bank details
+            only to the office tier.
           * ``write_permission = IsAdmin`` — only admins may change
             tenant config.
           * ``get_queryset`` scopes to the **current tenant only**, so
@@ -31004,9 +30957,9 @@ paths:
           * ``TenantContext`` re-fetches this **after login** to enrich
             the pre-login bootstrap data (which only carries the branding
             allowlist from ``CurrentTenantSerializer``) with operational
-            fields — IBAN/BIC for invoice PDFs, contact info for PDF
-            headers, the ``settings`` / ``current_settings`` overlays
-            that ``getSetting(...)`` reads, etc.
+            fields — contact info for PDF headers, the ``settings`` /
+            ``current_settings`` overlays that ``getSetting(...)`` reads,
+            for the office tier the IBAN/BIC for invoice PDFs, etc.
           * ``ConfigurationGeneral`` / ``ConfigurationApp`` PATCH
             ``/api/tenants/tenants/<id>/`` to update branding / banking /
             contact fields. Both pages are gated to ``isAdmin`` on the
@@ -31017,13 +30970,11 @@ paths:
 
           * ``read_permission = None`` → falls through to DRF's project-wide
             ``DEFAULT_PERMISSION_CLASSES = [IsAuthenticated]``. Every
-            authenticated tenant user (office, gardener, member, customer)
-            needs to read this because ``getSetting(...)`` from the
+            authenticated tenant user (office, staff, gardener, member,
+            customer) needs to read this because ``getSetting(...)`` from the
             TenantContext is consumed by sidebars and member/customer
-            pages alike. Tenant operational fields (IBAN on invoices,
-            email on PDF headers, ...) are already visible on the documents
-            these users receive — exposing them via API to the same
-            logged-in user is not a wider leak.
+            pages alike. ``get_serializer_class`` gives the bank details
+            only to the office tier.
           * ``write_permission = IsAdmin`` — only admins may change
             tenant config.
           * ``get_queryset`` scopes to the **current tenant only**, so
@@ -31103,9 +31054,9 @@ paths:
           * ``TenantContext`` re-fetches this **after login** to enrich
             the pre-login bootstrap data (which only carries the branding
             allowlist from ``CurrentTenantSerializer``) with operational
-            fields — IBAN/BIC for invoice PDFs, contact info for PDF
-            headers, the ``settings`` / ``current_settings`` overlays
-            that ``getSetting(...)`` reads, etc.
+            fields — contact info for PDF headers, the ``settings`` /
+            ``current_settings`` overlays that ``getSetting(...)`` reads,
+            for the office tier the IBAN/BIC for invoice PDFs, etc.
           * ``ConfigurationGeneral`` / ``ConfigurationApp`` PATCH
             ``/api/tenants/tenants/<id>/`` to update branding / banking /
             contact fields. Both pages are gated to ``isAdmin`` on the
@@ -31116,13 +31067,11 @@ paths:
 
           * ``read_permission = None`` → falls through to DRF's project-wide
             ``DEFAULT_PERMISSION_CLASSES = [IsAuthenticated]``. Every
-            authenticated tenant user (office, gardener, member, customer)
-            needs to read this because ``getSetting(...)`` from the
+            authenticated tenant user (office, staff, gardener, member,
+            customer) needs to read this because ``getSetting(...)`` from the
             TenantContext is consumed by sidebars and member/customer
-            pages alike. Tenant operational fields (IBAN on invoices,
-            email on PDF headers, ...) are already visible on the documents
-            these users receive — exposing them via API to the same
-            logged-in user is not a wider leak.
+            pages alike. ``get_serializer_class`` gives the bank details
+            only to the office tier.
           * ``write_permission = IsAdmin`` — only admins may change
             tenant config.
           * ``get_queryset`` scopes to the **current tenant only**, so
@@ -34329,6 +34278,9 @@ components:
         HTTP 500. Coercing here turns malformed input into a clean 400. Int
         bounds mirror the query-param catalogue (year / delivery_week /
         day_number).
+
+        The harvesting, packing, washing and cleaning days count only when the
+        crate begins the order.
       properties:
         crate_type:
           type: string
@@ -34365,6 +34317,26 @@ components:
           type: string
           nullable: true
           maxLength: 500
+        harvesting_day:
+          type: integer
+          maximum: 6
+          minimum: 0
+          nullable: true
+        packing_day:
+          type: integer
+          maximum: 6
+          minimum: 0
+          nullable: true
+        washing_day:
+          type: integer
+          maximum: 6
+          minimum: 0
+          nullable: true
+        cleaning_day:
+          type: integer
+          maximum: 6
+          minimum: 0
+          nullable: true
       required:
       - amount
       - crate_type
@@ -37944,6 +37916,8 @@ components:
           minimum: 1
         day_number:
           type: integer
+          maximum: 6
+          minimum: 0
         theoretical_harvest_amount:
           type: string
           format: decimal
@@ -45837,21 +45811,21 @@ components:
     PatchedTenantRequest:
       type: object
       description: |-
-        Full tenant payload — staff-only on read, admin-only on write.
+        Full tenant payload — office tier only on read, admin-only on write.
 
         Read by:
-          * Office / staff UI (``ConfigurationGeneral``, ``ConfigurationEmail``,
-            reseller PDF generation, packing-list PDF headers) — these
-            pages need ``iban`` / ``sepa_*`` / ``uid`` /
-            ``organic_control_number`` / ``email_for_orders`` to render.
+          * Office UI (``ConfigurationGeneral``, ``ConfigurationEmail``,
+            reseller PDF generation) — these pages need ``iban`` /
+            ``sepa_*`` / ``uid`` / ``organic_control_number`` /
+            ``email_for_orders`` to render.
           * Admin UI when PATCHing the same fields.
 
-        NOT read by member / customer pages. ``TenantViewSet.get_serializer_class``
-        routes non-staff callers to ``TenantNonStaffReadSerializer`` so those
-        fields aren't shipped to roles whose UI doesn't consume them — even
-        though the JWT is still tenant-scoped (no cross-tenant leak), the
-        operational-internal fields shouldn't ride along on every
-        ``useTenant()`` fetch a member or customer makes.
+        NOT read by staff / gardener / member / customer pages.
+        ``TenantViewSet.get_serializer_class`` routes callers outside the office
+        tier to ``TenantNonStaffReadSerializer`` so those fields aren't shipped
+        to roles whose UI doesn't consume them — even though the JWT is still
+        tenant-scoped (no cross-tenant leak), the operational-internal fields
+        shouldn't ride along on every ``useTenant()`` fetch they make.
 
         The ``settings`` / ``current_settings`` overlays live here, not on
         ``CurrentTenantSerializer``, so anonymous callers don't receive tenant
@@ -51052,6 +51026,10 @@ components:
         has_open_ended_subscription:
           type: boolean
           readOnly: true
+        has_deliveries:
+          type: boolean
+          readOnly: true
+          default: false
         valid_from:
           type: string
           format: date
@@ -51120,6 +51098,7 @@ components:
       - can_be_deleted
       - capacity_by_week
       - components
+      - has_deliveries
       - has_open_ended_subscription
       - id
       - is_component
@@ -53115,21 +53094,21 @@ components:
     Tenant:
       type: object
       description: |-
-        Full tenant payload — staff-only on read, admin-only on write.
+        Full tenant payload — office tier only on read, admin-only on write.
 
         Read by:
-          * Office / staff UI (``ConfigurationGeneral``, ``ConfigurationEmail``,
-            reseller PDF generation, packing-list PDF headers) — these
-            pages need ``iban`` / ``sepa_*`` / ``uid`` /
-            ``organic_control_number`` / ``email_for_orders`` to render.
+          * Office UI (``ConfigurationGeneral``, ``ConfigurationEmail``,
+            reseller PDF generation) — these pages need ``iban`` /
+            ``sepa_*`` / ``uid`` / ``organic_control_number`` /
+            ``email_for_orders`` to render.
           * Admin UI when PATCHing the same fields.
 
-        NOT read by member / customer pages. ``TenantViewSet.get_serializer_class``
-        routes non-staff callers to ``TenantNonStaffReadSerializer`` so those
-        fields aren't shipped to roles whose UI doesn't consume them — even
-        though the JWT is still tenant-scoped (no cross-tenant leak), the
-        operational-internal fields shouldn't ride along on every
-        ``useTenant()`` fetch a member or customer makes.
+        NOT read by staff / gardener / member / customer pages.
+        ``TenantViewSet.get_serializer_class`` routes callers outside the office
+        tier to ``TenantNonStaffReadSerializer`` so those fields aren't shipped
+        to roles whose UI doesn't consume them — even though the JWT is still
+        tenant-scoped (no cross-tenant leak), the operational-internal fields
+        shouldn't ride along on every ``useTenant()`` fetch they make.
 
         The ``settings`` / ``current_settings`` overlays live here, not on
         ``CurrentTenantSerializer``, so anonymous callers don't receive tenant
@@ -53513,12 +53492,13 @@ components:
       type: object
       description: |-
         Narrowed tenant payload for reads outside the office tier (member,
-        customer, gardener).
+        customer, staff, gardener).
 
         Carries everything those UIs actually consume:
 
           * Identity + branding: ``id``, ``schema_name``, ``name``,
-            ``description``, ``logo``, ``bio_logo``, ``is_active``
+            ``description``, ``logo``, ``bio_logo``, ``is_active``,
+            ``created_at``
           * Locale / formatting: ``tenant_language``, ``currency``,
             ``timezone``, ``date_format``, ``time_format``, ``csv_format``,
             ``number_locale``
@@ -53536,18 +53516,18 @@ components:
             ``auditing_association``, ``professional_association``,
             ``legal_notice_extra_html``
           * Settings overlay: ``settings`` / ``current_settings`` (so
-            ``useTenant().getSetting(...)`` works the same as for staff)
+            ``useTenant().getSetting(...)`` works the same as for the office)
 
-        Deliberately omitted (office/admin-only; no member, customer or
+        Deliberately omitted (office/admin-only; no member, customer, staff or
         gardener page reads them off the tenant), among them:
 
           * Banking: ``iban``, ``sepa_creditor_id``, ``sepa_creditor_name``,
             ``sepa_creditor_bic``
           * Operational-internal: ``email_for_orders``,
             ``fiscal_year_start_month``, the HR system addresses,
-            ``created_at``, ``updated_at``
+            ``updated_at``
 
-        If a future member/customer/gardener feature needs one of those, surface it
+        If a future feature outside the office tier needs one of those, surface it
         via a dedicated endpoint (e.g. an explicit "SEPA mandate context"
         response) rather than widening this serializer.
       properties:
@@ -53576,6 +53556,10 @@ components:
           readOnly: true
         is_active:
           type: boolean
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
         tenant_language:
           type: string
           maxLength: 8
@@ -53693,6 +53677,7 @@ components:
       required:
       - app_icon_version
       - capabilities
+      - created_at
       - current_settings
       - id
       - name
@@ -53705,21 +53690,21 @@ components:
     TenantRequest:
       type: object
       description: |-
-        Full tenant payload — staff-only on read, admin-only on write.
+        Full tenant payload — office tier only on read, admin-only on write.
 
         Read by:
-          * Office / staff UI (``ConfigurationGeneral``, ``ConfigurationEmail``,
-            reseller PDF generation, packing-list PDF headers) — these
-            pages need ``iban`` / ``sepa_*`` / ``uid`` /
-            ``organic_control_number`` / ``email_for_orders`` to render.
+          * Office UI (``ConfigurationGeneral``, ``ConfigurationEmail``,
+            reseller PDF generation) — these pages need ``iban`` /
+            ``sepa_*`` / ``uid`` / ``organic_control_number`` /
+            ``email_for_orders`` to render.
           * Admin UI when PATCHing the same fields.
 
-        NOT read by member / customer pages. ``TenantViewSet.get_serializer_class``
-        routes non-staff callers to ``TenantNonStaffReadSerializer`` so those
-        fields aren't shipped to roles whose UI doesn't consume them — even
-        though the JWT is still tenant-scoped (no cross-tenant leak), the
-        operational-internal fields shouldn't ride along on every
-        ``useTenant()`` fetch a member or customer makes.
+        NOT read by staff / gardener / member / customer pages.
+        ``TenantViewSet.get_serializer_class`` routes callers outside the office
+        tier to ``TenantNonStaffReadSerializer`` so those fields aren't shipped
+        to roles whose UI doesn't consume them — even though the JWT is still
+        tenant-scoped (no cross-tenant leak), the operational-internal fields
+        shouldn't ride along on every ``useTenant()`` fetch they make.
 
         The ``settings`` / ``current_settings`` overlays live here, not on
         ``CurrentTenantSerializer``, so anonymous callers don't receive tenant
@@ -54039,6 +54024,8 @@ components:
           nullable: true
         show_seller_name_of_share_article_in_share_for_member_on_page:
           type: boolean
+        show_seller_name_on_station_notices:
+          type: boolean
         round_up_to_full_pu_harvesting:
           type: boolean
         pickup_lists_include_delivery_note:
@@ -54352,6 +54339,8 @@ components:
           - $ref: '#/components/schemas/ShareTermEnum'
           nullable: true
         show_seller_name_of_share_article_in_share_for_member_on_page:
+          type: boolean
+        show_seller_name_on_station_notices:
           type: boolean
         round_up_to_full_pu_harvesting:
           type: boolean

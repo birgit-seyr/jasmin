@@ -250,6 +250,8 @@ export default function ListMarketArticles() {
         initialData={rows}
         savedRowLeavesList={list.savedRowLeavesList}
         loading={list.isLoading}
+        loadError={list.loadError}
+        onRetry={list.invalidate}
         onSaveSuccess={list.onSaveSuccess}
         onDeleteSuccess={list.onDeleteSuccess}
         customEdit={list.customEdit}

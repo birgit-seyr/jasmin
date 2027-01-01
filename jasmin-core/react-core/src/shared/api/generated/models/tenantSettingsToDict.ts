@@ -123,6 +123,7 @@ export interface TenantSettingsToDict {
   station_term?: StationTermEnum | null;
   share_term?: ShareTermEnum | null;
   show_seller_name_of_share_article_in_share_for_member_on_page?: boolean;
+  show_seller_name_on_station_notices?: boolean;
   round_up_to_full_pu_harvesting?: boolean;
   pickup_lists_include_delivery_note?: boolean;
   allows_self_registration?: boolean;

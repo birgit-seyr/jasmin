@@ -2,7 +2,7 @@
 # Managed by scripts/ruff_baseline.py; do not hand-edit.
 # Regenerate after fixing findings:
 #     poetry run python scripts/ruff_baseline.py freeze
-# 156 finding(s).
+# 153 finding(s).
 
 apps/accounts/backends.py: N806 Variable `UserModel` in function should be lowercase
 apps/accounts/models.py: N806 Variable `CHUNK_SIZE` in function should be lowercase
@@ -53,15 +53,12 @@ apps/commissioning/services/forecast_service.py: PLR0913 Too many parameters in 
 apps/commissioning/services/forecast_service.py: PLR0913 Too many parameters in function definition (6 > 5)
 apps/commissioning/services/invoice_reminder.py: C901 `bulk_send_invoice_reminders` is too complex (13 > 10)
 apps/commissioning/services/invoice_reminder.py: PLR0915 Too many statements (58 > 50)
-apps/commissioning/services/invoice_service.py: C901 `finalize_invoice` is too complex (16 > 10)
+apps/commissioning/services/invoice_service.py: C901 `finalize_invoice` is too complex (15 > 10)
 apps/commissioning/services/member_cancellation.py: N806 Variable `_NON_CANCELLATION_ERRORS` in function should be lowercase
 apps/commissioning/services/member_cancellation.py: PLR0913 Too many parameters in function definition (8 > 5)
 apps/commissioning/services/member_email.py: PLR0913 Too many parameters in function definition (8 > 5)
-apps/commissioning/services/member_service.py: PLR0913 Too many parameters in function definition (6 > 5)
-apps/commissioning/services/member_service.py: PLR0913 Too many parameters in function definition (6 > 5)
 apps/commissioning/services/movements.py: C901 `create_movements` is too complex (15 > 10)
 apps/commissioning/services/movements.py: PLR0913 Too many parameters in function definition (11 > 5)
-apps/commissioning/services/movements.py: PLR0913 Too many parameters in function definition (7 > 5)
 apps/commissioning/services/movements.py: PLR0915 Too many statements (55 > 50)
 apps/commissioning/services/offer_service.py: C901 `bulk_send_offers_via_email` is too complex (12 > 10)
 apps/commissioning/services/offer_service.py: PLR0913 Too many parameters in function definition (6 > 5)

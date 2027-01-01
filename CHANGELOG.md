@@ -9,6 +9,16 @@ refactors, tests and tooling stay in the commit log.
 
 ### Before or after deploying
 
+- Where jasmin runs inside a host application, `HOST-CHANGES.md` lists what the
+  host has to do: read its sections from the release in use up to the new one.
+- After the deploy, ask each farm's admin to open Configuration → Payments and check
+  the bank details. Until now that page said "saved" without storing the IBAN, BIC,
+  creditor ID, creditor name and remittance text, so a farm that entered them only
+  there has to enter them once more.
+- Don't change a farm's settings while the deploy runs. A change saved through the
+  release before after the migration, also after a rollback, switches the suppliers'
+  names on the station notices on. Where a farm had them off, switch them off again
+  under Configuration → Commissioning, "Lists and printouts".
 - This release deletes the IBAN and account holder stored on member records; a
   member's bank details are only those of the SEPA mandate. Before deploying, run
   the list one last time, as the command is gone afterwards:
@@ -108,6 +118,19 @@ refactors, tests and tooling stay in the commit log.
   last ordering day. No page showed them. Their columns stay in the database until a
   later release, but the migration empties the second supplier, and a rollback
   doesn't bring that back.
+- Until this release, cancelling a subscription left its renewal in place. After the
+  deploy, this lists such renewals per farm (member number, subscription number,
+  start, confirmed or not). Cancel a confirmed one under "Subscriptions" and delete an
+  unconfirmed one, unless the member is meant to continue:
+
+      docker compose exec -T backend python manage.py shell -c "from django.db.models import F; from django.utils import timezone; from apps.shared.tenants.sweep import for_each_tenant; from apps.commissioning.models import Subscription as S; for_each_tenant(lambda t: print(t.schema_name, list(S.objects.filter(previous_subscription__cancelled_at__isnull=False, previous_subscription__member=F('member'), cancelled_at__isnull=True, admin_rejected_at__isnull=True, valid_until__gte=timezone.localdate()).values_list('member__member_number', 'subscription_number', 'valid_from', 'admin_confirmed'))))"
+
+- After the deploy, the office should check the open manual corrections on the harvest,
+  washing and cleaning lists. One entered to make up for the old, too low figures (see
+  "Share planning") would now ask for too much.
+- Before billing a delivery note that looks overdue, check whether an invoice of that
+  customer already holds its goods: one that lost its invoice before this release, when
+  a line of the draft was replaced, still shows as not invoiced.
 
 ### Signing in
 
@@ -148,6 +171,28 @@ refactors, tests and tooling stay in the commit log.
 - On farms with a single active payment cycle, a new subscription can be saved after
   going back to the choice of shares, and when a second one is added without
   reloading the page. The public registration had the same fault.
+- Cancelling a subscription now ends its renewal too. An unconfirmed renewal is
+  deleted, also one the office has edited, and its place at the delivery station is
+  free. A confirmed one is named in the dialog, with a box already ticked to cancel it
+  in the same step: it then never starts, and its deliveries and planned charges are
+  dropped. Charges already issued stay. Until now a confirmed renewal went on
+  delivering and charging. To keep a member who pauses or changes size, confirm the
+  renewal first, then cancel the current subscription and untick the box.
+- Unconfirmed renewals of additional shares that are left without a base share are
+  deleted in the same step.
+- A renewal whose previous subscription is cancelled can no longer be confirmed. If
+  the member is to continue, create a new subscription.
+- "Renew selected" renews the other subscriptions when the chosen end date lies before
+  one subscription's new start, and lists that one as not renewed. Until now it
+  stopped there with an error.
+- "On-off" can no longer be switched on or off for a share size that has deliveries,
+  future ones included. The switch also changed past ones: boxes already delivered
+  could drop out of the next bill, and skipped ones could be added to it. For a new
+  rule, add a new row of the same size from the Monday it applies; that is possible
+  once the subscriptions on the current row end before then. Keep the farm's on-off
+  setting switched on until the new row exists.
+- A share type can be given jokers once its on-off sizes have ended; only a current or
+  future one still prevents it.
 - The deliveries page can go back from one member to all of them.
 
 ### Members
@@ -244,6 +289,35 @@ refactors, tests and tooling stay in the commit log.
   composition.
 - Picking an article in the dialog for the backup fills in its usual unit, which can
   be changed. Amounts there can have three decimals.
+- In the weekly share planning the button for the backup shows only on rows with at
+  least one amount, where a backup can be saved. A backup entered earlier stays
+  reachable, also on a row without an amount; in a past week it opens read-only.
+- An article added from the weekly share planning can be picked there right away.
+- On the harvest list with "Round up to full PU", the total and the crates needed now
+  cover the rounded amounts of both the shares and the resellers: 2 and 2 crates make
+  4, not 3.
+- The harvest list no longer takes off goods in storage that another packing still
+  needs. Example: 60 kg are harvested on Monday for Wednesday's boxes and 50 kg on
+  Tuesday for Thursday's. Tuesday's list said 0 and now says 50. What is really left
+  over is still taken off. "Still in stock" shows only the free amount there, so it
+  can be lower than on the stock page. Lists of past weeks show the new figures too.
+- What is left over and was not counted the evening before now covers the shares on
+  the harvest list first and then the resellers' orders. Until now it covered the
+  shares only: with 25 kg left over and 20 kg ordered, the order column said 20 while
+  the total, the crates and the phone said 0; now all say 0. The total always adds up
+  both columns, so goods counted for the shares alone no longer lower it for an order.
+- The washing and cleaning lists do the same as long as the packing is booked from the
+  washed or cleaned goods. Where less unwashed than washed stock is left in the
+  long-term storage, part of it is still taken off.
+- An amount that comes out at zero no longer shows as 0 on the harvest, washing and
+  cleaning lists because of a rounding error; the harvest list's team view and its PDF
+  leave such a row out.
+- After another storage is made the short-term harvest storage, an additional harvest
+  or purchase amount can be entered for an article that already had one in the old
+  storage for the same harvest day or purchase week. Until now it was refused each
+  time.
+- Saving a plan, a harvest or purchase and a stock count of the same article at the
+  same moment should no longer make one of them fail with a general error.
 
 ### Packing lists and station notices
 
@@ -254,8 +328,16 @@ refactors, tests and tooling stay in the commit log.
 - The station notice names the planned backup as well, in a smaller line under its
   article, with the organic mark where the farm uses it. Members read this notice,
   so a backup planned with an amount is now visible to them.
+- Whether the station notices name the supplier of bought-in articles is a setting of
+  its own now: Configuration → Commissioning, "Lists and printouts". Until now the
+  setting for the member pages decided for both, and where jasmin runs inside a host
+  application nobody could change it. The new setting starts with the value of the old
+  one, so the notices stay as they are.
 - Amounts per share show a third decimal where there is one: 0.015 kg of herbs used
   to print as 0.02 kg, so the last boxes could go short.
+- The packing lists, the pickup sheets of the stations, the list in the offer email
+  and the stock comparison sort umlauts with their letter ("Äpfel" before "Zwiebeln")
+  and sizes as S, M, L.
 
 ### Delivery tours
 
@@ -271,6 +353,15 @@ refactors, tests and tooling stay in the commit log.
 - A note typed on a new order line is saved with it, and the planned harvest,
   washing and cleaning amounts show it. Until now it was lost, and only a second
   save kept it.
+- An order started on the crates tab gets the harvest, washing, cleaning and
+  commissioning days shown on the page. Until now it was saved without them, and
+  goods added later were planned for harvest and packing on the delivery day.
+- While an order holds only crates, its days can still be changed; they are saved
+  with its first article. A day it lacks takes the delivery day's default, and
+  without a default the page asks for it before the order can be edited further.
+- Orders started with crates that already hold articles keep their empty days. To
+  correct a coming one, delete its articles, leave the crates, and enter the
+  articles again.
 - Deleting the last crate line of an order that holds only crates deletes the order
   too, as deleting the last article line does. The same goes for the draft of a
   delivery note or invoice that holds only crates.
@@ -296,6 +387,8 @@ refactors, tests and tooling stay in the commit log.
   had to be saved again.
 - Changing the harvest, packing, washing or cleaning day of an order while adding a
   line now moves the planned amounts of its other lines too.
+- The sum row on the orders page no longer adds up kilograms, pieces and bunches:
+  amounts are summed for crates only, and the net sum stays in all three tables.
 - On a new line of an order, delivery note or invoice, the price follows the article
   and the unit. Until now picking another article or unit kept the price of the one
   before until the amount was typed again.
@@ -310,6 +403,12 @@ refactors, tests and tooling stay in the commit log.
   refused.
 - The delivery note PDF shows a line's discount, in a column that is there only when
   a line has one. Delivery notes already stored stay as they are.
+- A finalized delivery note whose PDF was never stored, for example because the
+  connection dropped while finalizing, gets it when the office clicks its PDF button.
+  The PDF opens, or is downloaded if the browser blocks the new tab by then. Customers
+  still read that it is not available.
+- After finalizing several delivery notes, their rows show as finalized at once
+  instead of only when all PDFs are made.
 
 ### Invoices
 
@@ -321,6 +420,10 @@ refactors, tests and tooling stay in the commit log.
   Until now a line was missing, so an app could not read it. Scan the code of the
   first invoice after the deploy with a banking app. Invoices sent before keep
   their code; the bank details printed beside it are right.
+- An invoice has the payment QR code only while the farm's currency is the euro, as
+  such a code can't ask for another one. Until now it asked for euros on invoices in
+  CHF or USD too. Those still show the IBAN, the amount and the invoice number. The
+  sample invoice in the configuration shows the same.
 - The e-invoice no longer states Austria for a customer whose country is missing:
   it takes the farm's country. The reseller list has a column for a customer's
   country. A farm that has no country under Configuration → General should enter
@@ -345,6 +448,15 @@ refactors, tests and tooling stay in the commit log.
   numbering a prefix may have at most five characters. The settings now say so when
   one is changed; until now a prefix that was too long failed later, when the
   document was made. Prefixes already stored can stay.
+- Replacing an article or a crate type on a draft invoice, by deleting the line and
+  adding the right one, no longer makes its delivery note count as not invoiced.
+  Until now such a delivery note could be billed a second time.
+- A delivery note now stays with a draft invoice as long as the draft has lines, also
+  when all its own were taken off. Where only crate lines would be left for a delivery
+  note of articles, or the other way round, deleting its last line is refused: add the
+  right line first. Finalized without its own lines, the invoice names the delivery
+  note for good, and the goods can only be billed by hand. To leave a delivery note
+  out, delete the draft and create it again without it.
 - In the days around New Year, the invoices page opens on the year this week's
   orders are filed under, as the orders page does. On 1 January 2027, in week 53 of
   2026, it opened on 2027 and did not show that week's invoices.
@@ -384,6 +496,9 @@ refactors, tests and tooling stay in the commit log.
   prints the amount to order in kilograms, pieces or bunches instead of a dash.
 - The purchase list shows a manual correction below zero. Until now its cell stayed
   empty although the total was lower.
+- "Set as expected" for harvests and purchases no longer overwrites another amount that
+  someone entered in the meantime: it names the article, sets nothing and loads the
+  list again.
 
 ### Operations
 
@@ -410,6 +525,32 @@ refactors, tests and tooling stay in the commit log.
   not in the backup. A farm created after the backup is the harmless case.
 - `run_periodic_tasks_now` refuses a task name it doesn't know, and ends with an
   error when a task failed. Until now it reported success in both cases.
+- `rotate_field_encryption --schema` stops with an error when no farm has the given
+  name, before it re-encrypts anything. Until now it ended as if it had worked.
+- A login with only the staff role no longer receives the farm's bank details, the
+  internal email address for orders and the addresses of the HR system in the
+  background, as a gardener's already didn't. No page shows less.
+- Gardeners, and resellers on their order page, can choose weeks of past years, back to
+  the year the farm was set up in jasmin. Until now their selection began with the
+  current year.
+- On farms that import their share amounts, the market prices page no longer offers a
+  member list, as jasmin keeps no members there.
+- When an action fails without a reason from the server, thirteen more places, "My
+  data" among them, say so in the app's language instead of an English technical text.
+- When a data list, a price dialog or the dialog with a member's cooperative shares
+  can't be loaded, it says so and offers to try again. Until now it looked empty, and a
+  member's cooperative shares read 0, below the minimum.
+- The export of all articles and crates with their prices can no longer be downloaded
+  without its crates or its articles after one of them failed to load. All price
+  exports say when loading failed and offer to try again.
+- Configuration → Payments stores the farm's IBAN, BIC, creditor ID, creditor name and
+  remittance text. Each is saved when its field is left, and all but the remittance
+  text ask for the password. Invoices then show the bank account, and the SEPA file
+  can be created.
+- The configuration pages save only what was changed on them. Until now a page left
+  open put back a setting that a colleague had changed in the meantime.
+- When a price of an article or an offer is refused, the message names the column, such
+  as "From 1 PU", instead of a technical name.
 - The super-admin operations checklist has a new yearly item, "Yearly operator
   review": provider accounts and renewals, the emergency sheet, the checklist for
   a lost server, the contracts with the providers and the Bunny settings. The
@@ -448,8 +589,12 @@ refactors, tests and tooling stay in the commit log.
   longer and needs the Debian and Alpine mirrors; if one is down,
   `SYSTEM_PACKAGES_DATE=<day of the last deploy> ./scripts/deploy.sh` reuses that
   day's packages (the day as `YYYY-MM-DD`, in UTC). That works only while the base
-  images and the backend's Python packages are the same as on that day; otherwise
-  the deploy has to wait for the mirror.
+  images and the backend's Python packages are the same as on that day and the
+  build cache of that deploy is still there; otherwise the deploy has to wait for
+  the mirror.
+- A deploy now removes Docker build cache unused for 7 days, not 30, so many deploys
+  in one month no longer fill the disk. The first build after a longer pause takes
+  longer.
 - The gateway notices a recreated backend or frontend container by itself, within
   about ten seconds. After `docker compose up -d backend` it no longer needs
   `docker compose restart gateway`; the deploy still restarts it, to load its
@@ -464,8 +609,9 @@ refactors, tests and tooling stay in the commit log.
 - In tables, Cmd+A, Cmd+C, Cmd+V, Cmd+X and Cmd+Z work in number fields on a Mac,
   and an amount pasted with a thousands separator, "1.234,56", is accepted. An empty
   required field says so in the app's language.
-- The server refuses two changes the pages never offered: another weekday for a
-  delivery day in use, and another rhythm for a payment cycle in use.
+- The server refuses three changes the pages never offered: another weekday for a
+  delivery day in use, another rhythm for a payment cycle in use, and deleting a
+  billing profile, which would take the SEPA mandate with it.
 
 ### Appearance
 
@@ -476,6 +622,11 @@ refactors, tests and tooling stay in the commit log.
   Until now the pages used the font of the device's own system.
 - The sections of the configuration menu can be opened and closed, as in the other
   menus. The current page's section opens by itself.
+- A share type and its size are written the same way everywhere, with a space:
+  "Gemüse M" in tables, selections, charts, payment plans, import previews, packing
+  lists and their PDFs. Descriptions of charges already planned keep the old form. A
+  browser tab still open from before the deploy shows a full, half or single size by
+  its code (FULL, HALF, ONE_SIZE) in some of these labels until it is reloaded.
 
 ### Prices
 

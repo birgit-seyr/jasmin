@@ -396,15 +396,20 @@ describe("ListDeliveryStations loading and layout", () => {
     expect(addButton()).toBeEnabled();
   });
 
-  it("keeps the page usable when the stations fail to load", async () => {
-    api.listStations.mockRejectedValue(httpError(500, { message: "Boom" }));
-    renderPage();
+  it("says when the stations fail to load, stays usable and loads them on a retry", async () => {
+    api.listStations.mockRejectedValueOnce(httpError(500, { message: "Boom" }));
+    const { user } = renderPage();
 
-    await waitFor(() => expect(api.listStations).toHaveBeenCalled());
+    expect(await screen.findByText("table.load_failed_title")).toBeInTheDocument();
     await waitFor(() => expect(spinner()).not.toBeInTheDocument());
     expect(bodyRows()).toHaveLength(0);
     expect(pageTitle()).toBeVisible();
     expect(addButton()).toBeEnabled();
+
+    await user.click(screen.getByRole("button", { name: "table.retry" }));
+
+    expect(await screen.findByText("Farm shop")).toBeInTheDocument();
+    expect(screen.queryByText("table.load_failed_title")).not.toBeInTheDocument();
   });
 
   it("settles after mounting instead of re-rendering in a loop", async () => {

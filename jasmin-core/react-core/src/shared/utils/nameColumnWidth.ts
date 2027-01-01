@@ -74,13 +74,13 @@ export function widthForNames(
 
 /**
  * Those of the backend's variation strings that end in a size's name, as
- * "Gemüse - Familienkiste" does, and not in a size code, as "Gemüse - M" does.
+ * "Gemüse Familienkiste" does, and not in a size code, as "Gemüse M" does.
  */
 export function withSizeName(
   variationStrings: readonly (string | null | undefined)[],
 ): string[] {
   return variationStrings.filter((text): text is string => {
-    const [, ...afterFirst] = (text ?? "").split(/ [-–] /);
+    const [, ...afterFirst] = (text ?? "").split(" ");
     const last = afterFirst.at(-1);
     return last !== undefined && !SIZE_CODES.has(last);
   });

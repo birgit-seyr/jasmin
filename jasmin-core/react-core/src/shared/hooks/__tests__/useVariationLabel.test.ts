@@ -18,11 +18,16 @@ const variationLabel = () => renderHook(() => useVariationLabel()).result.curren
 
 describe("useVariationLabel", () => {
   it("translates the size code the backend ends a variation's string with", () => {
-    expect(variationLabel()("Gemüse - FULL")).toBe("Gemüse - commissioning.FULL");
+    expect(variationLabel()("Gemüse FULL")).toBe("Gemüse commissioning.FULL");
+    expect(variationLabel()("Obst - Bio FULL")).toBe("Obst - Bio commissioning.FULL");
+  });
+
+  it("joins a stored string's share type and size with a plain space", () => {
+    expect(variationLabel()("Gemüse - FULL")).toBe("Gemüse commissioning.FULL");
   });
 
   it("leaves a size's name in the string as it is", () => {
-    expect(variationLabel()("Gemüse - Familienkiste")).toBe("Gemüse - Familienkiste");
+    expect(variationLabel()("Gemüse Familienkiste")).toBe("Gemüse Familienkiste");
   });
 
   it("leaves a string without a size, and gives none for none", () => {

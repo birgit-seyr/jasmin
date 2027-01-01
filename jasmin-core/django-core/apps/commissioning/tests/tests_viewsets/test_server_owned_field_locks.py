@@ -560,7 +560,7 @@ class TestShareDeliveryLocks:
                 "joker_taken": False,
                 # Echoed display columns of the grid row.
                 "quantity": 5,
-                "share_type_variation_string": "Harvest share - M",
+                "share_type_variation_string": "Harvest share M",
                 "delivery_week": share.delivery_week,
             },
             format="json",

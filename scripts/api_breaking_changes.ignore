@@ -83,6 +83,19 @@ POST /api/commissioning/bulk_set_to_paid_documents/ the response property `error
 # a list. The pages of the release before unwrap both forms.
 GET /api/tenants/email_config/ the response's body `type` changed from `array<object>` to `object` for status `200`
 
+# A billing profile carries the mandate's signature and its first use, which a
+# deletion would take along. No page of any release offers it, and an erasure
+# clears the row itself.
+DELETE /api/payments/billing_profiles/{id}/ API removed without deprecation
+
+# The harvest page sends the weekday of the day on screen, 0 to 6.
+POST /api/commissioning/harvest/bulk_set_as_expected/ the `selectedData/items/day_number` request property's max was set to `6.00` (media type: application/json)
+POST /api/commissioning/harvest/bulk_set_as_expected/ the `selectedData/items/day_number` request property's max was set to `6.00` (media type: application/x-www-form-urlencoded)
+POST /api/commissioning/harvest/bulk_set_as_expected/ the `selectedData/items/day_number` request property's max was set to `6.00` (media type: multipart/form-data)
+POST /api/commissioning/harvest/bulk_set_as_expected/ the `selectedData/items/day_number` request property's min was set to `0.00` (media type: application/json)
+POST /api/commissioning/harvest/bulk_set_as_expected/ the `selectedData/items/day_number` request property's min was set to `0.00` (media type: application/x-www-form-urlencoded)
+POST /api/commissioning/harvest/bulk_set_as_expected/ the `selectedData/items/day_number` request property's min was set to `0.00` (media type: multipart/form-data)
+
 # These objects were described without their fields, which now are named. The
 # answers themselves are the same.
 POST /api/commissioning/bulk_create_documents_from_orders/ widened 'additionalProperties' of the `errors/items` response property from `schema` to `true` for the status `201`

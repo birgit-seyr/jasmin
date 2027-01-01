@@ -350,15 +350,20 @@ describe("ListExtraArticles loading and layout", () => {
     expect(addButton()).toBeEnabled();
   });
 
-  it("keeps the page usable when the extras fail to load", async () => {
-    api.listArticles.mockRejectedValue(httpError(500, { message: "Boom" }));
-    renderPage();
+  it("says when the extras fail to load, stays usable and loads them on a retry", async () => {
+    api.listArticles.mockRejectedValueOnce(httpError(500, { message: "Boom" }));
+    const { user } = renderPage();
 
-    await waitFor(() => expect(api.listArticles).toHaveBeenCalled());
+    expect(await screen.findByText("table.load_failed_title")).toBeInTheDocument();
     await waitFor(() => expect(spinner()).not.toBeInTheDocument());
     expect(bodyRows()).toHaveLength(0);
     expect(heading()).toBeVisible();
     expect(addButton()).toBeEnabled();
+
+    await user.click(screen.getByRole("button", { name: "table.retry" }));
+
+    expect(await screen.findByText("Gardening course")).toBeInTheDocument();
+    expect(screen.queryByText("table.load_failed_title")).not.toBeInTheDocument();
   });
 
   it("settles after mounting instead of re-rendering in a loop", async () => {

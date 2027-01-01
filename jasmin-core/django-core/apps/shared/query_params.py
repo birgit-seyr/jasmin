@@ -43,11 +43,9 @@ Two rules need two parameters each and so cannot live in a single spec.
 All failures raise :class:`core.errors.InvalidQueryParam` (HTTP 400, code
 ``query.invalid_param``) with ``field`` naming the offending parameter.
 
-The canonical catalogue lives in ``apps/commissioning/utils/query_params.py``;
-payments, staff and super-admin keep their own small catalogues built on this
-machinery. The two pagination parameters are catalogued in this module itself
-(``PAGINATION_PARAM_CATALOGUE``) because every app's paginated list endpoints
-share them.
+Each app keeps its own catalogue built on this machinery. The two pagination
+parameters are catalogued in this module itself (``PAGINATION_PARAM_CATALOGUE``)
+because every app's paginated list endpoints share them.
 
 Boolean fields read from a request BODY go through :func:`parse_body_bool`,
 which accepts the same tokens, so a flag means the same thing in the query

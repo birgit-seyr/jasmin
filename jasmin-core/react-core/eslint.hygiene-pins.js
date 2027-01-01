@@ -20,14 +20,12 @@
 export const complexityPins = {
   "src/features/abos/modals/AdminConfirmationModalSubscriptions.tsx": 26,
   "src/features/abos/modals/NewSubscriptionModal.tsx": 93,
-  "src/features/auth/pages/LoginPage.tsx": 33,
   "src/features/commissioning/components/OrderInfoPanel.tsx": 32,
   "src/features/commissioning/hooks/columns/useOrderColumns.tsx": 31,
   "src/features/commissioning/modals/ShareTypeVariationModal.tsx": 26,
   "src/features/commissioning/pdfs/zugferd.ts": 27,
-  "src/features/configuration/pages/ConfigurationGeneral.tsx": 26,
   "src/features/members/modals/AdminConfirmationModalMembers.tsx": 29,
-  "src/features/members/modals/CoopSharesModal.tsx": 33,
+  "src/features/members/modals/CoopSharesModal.tsx": 30,
   "src/features/members/modals/DeliveryStationMemberModal.tsx": 39,
   "src/features/members/pages/Members.tsx": 29,
   "src/features/public/pages/PublicLegalNoticePage.tsx": 58,
@@ -42,17 +40,17 @@ export const complexityPins = {
 // Longest function per file, blank lines and comments excluded.
 export const functionLengthPins = {
   "src/features/abos/hooks/columns/useSubscriptionListColumns.tsx": 570,
-  "src/features/abos/modals/NewSubscriptionModal.tsx": 893,
-  "src/features/commissioning/hooks/useOrdersData.ts": 441,
+  "src/features/abos/modals/NewSubscriptionModal.tsx": 891,
+  "src/features/commissioning/hooks/useOrdersData.ts": 437,
   "src/features/commissioning/modals/DeliveryStationDetailModal.tsx": 405,
-  "src/features/commissioning/modals/ShareTypeVariationModal.tsx": 425,
-  "src/features/commissioning/pages/Invoices.tsx": 572,
+  "src/features/commissioning/modals/ShareTypeVariationModal.tsx": 426,
+  "src/features/commissioning/pages/Invoices.tsx": 543,
   "src/features/commissioning/pages/LoggingStorage.tsx": 443,
-  "src/features/commissioning/pages/Orders.tsx": 452,
-  "src/features/commissioning/pages/PlanningShareContentBase.tsx": 805,
-  "src/features/commissioning/pages/PlanningShareContentLongTermBase.tsx": 492,
-  "src/features/commissioning/pages/PurchaseList.tsx": 459,
-  "src/features/members/modals/CoopSharesModal.tsx": 440,
+  "src/features/commissioning/pages/Orders.tsx": 455,
+  "src/features/commissioning/pages/PlanningShareContentBase.tsx": 792,
+  "src/features/commissioning/pages/PlanningShareContentLongTermBase.tsx": 486,
+  "src/features/commissioning/pages/PurchaseList.tsx": 456,
+  "src/features/members/modals/CoopSharesModal.tsx": 420,
   "src/features/members/pages/Members.tsx": 697,
   "src/shared/tables/BasicEditableTable/EditableTable.tsx": 703,
   "src/shared/tables/BasicEditableTable/useEditableTable.ts": 464,
@@ -61,7 +59,7 @@ export const functionLengthPins = {
 // Total file length, blank lines and comments INCLUDED — a file you have to
 // scroll is a file you have to scroll.
 export const fileLengthPins = {
-  "src/features/abos/modals/NewSubscriptionModal.tsx": 1283,
-  "src/features/commissioning/pages/PlanningShareContentBase.tsx": 1182,
+  "src/features/abos/modals/NewSubscriptionModal.tsx": 1280,
+  "src/features/commissioning/pages/PlanningShareContentBase.tsx": 1167,
   "src/features/commissioning/pages/__tests__/DocumentationWaste.test.tsx": 1012,
 };

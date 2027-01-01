@@ -453,7 +453,7 @@ describe("DeliveryStationsOverview tours", () => {
     expect(headerRowsOf(1)).toEqual([
       [STATION, "Veg", NO_BASE],
       // The base share's size, then a badge per add-on packed into the box.
-      ["S", "M", "MHoney·S", `${NO_BASE}Honey·S`],
+      ["S", "M", "MHoney S", `${NO_BASE}Honey S`],
     ]);
     // A station that gets none of a kind leaves its cell blank.
     expect(rowsOf(1)).toEqual([
@@ -522,7 +522,7 @@ describe("DeliveryStationsOverview tours", () => {
 
     expect(headerRowsOf(1)).toEqual([
       [STATION, "Veg", "Bread", NO_BASE],
-      ["S", "M", "MHoney·S", "L", `${NO_BASE}Honey·S`],
+      ["S", "M", "MHoney S", "L", `${NO_BASE}Honey S`],
     ]);
     expect(rowsOf(1)).toEqual([
       ["Farm shop", "12", "30", "5", "4", ""],
@@ -539,7 +539,7 @@ describe("DeliveryStationsOverview tours", () => {
 
     expect(headerRowsOf(1)).toEqual([
       [STATION, "Veg"],
-      ["S", "SBread·L"],
+      ["S", "SBread L"],
     ]);
     expect(rowsOf(1)).toEqual([["Farm shop", "9", "3"]]);
   });

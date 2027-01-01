@@ -10,6 +10,7 @@ from django.contrib.postgres.fields import RangeBoundary, RangeOperators
 from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator
 from django.db import models
+from django.utils import timezone
 
 from .base import JasminModel
 
@@ -139,19 +140,18 @@ class ShareType(JasminModel, TimeBoundMixin):
 
         # Reverse of the ShareTypeVariation.clean guard: jokers (per-period
         # opt-OUT) and on-off opt-in (per-period opt-IN) are mutually
-        # exclusive, so block adding jokers to a share type that already has
-        # an on-off variation.
+        # exclusive, so a current or future on-off variation blocks jokers.
         if (
             self.amount_of_jokers or self.amount_of_donation_jokers
         ) and not self._state.adding:
-            if self.sharetypevariation_set.filter(requires_optin=True).exists():
+            optin_sizes = self.sharetypevariation_set.filter(requires_optin=True)
+            if optin_sizes.exclude(valid_until__lt=timezone.localdate()).exists():
                 raise ValidationError(
                     {
                         "amount_of_jokers": (
-                            "This share type has an on-off (per-delivery "
-                            "opt-in) variation; jokers are the opt-out "
-                            "mechanism and can't be combined with opt-in. "
-                            "Remove the variation's opt-in flag first."
+                            "This share type has a current or future on-off "
+                            "(per-delivery opt-in) size, which can't be combined "
+                            "with jokers. The on-off size has to end first."
                         )
                     }
                 )
@@ -324,7 +324,7 @@ class ShareTypeVariation(JasminModel, TimeBoundMixin):
 
     def __str__(self) -> str:
         size = self.size_name or self.get_size_display()
-        return f"{self.share_type} - {size} ({self.variation_type})"
+        return f"{self.share_type} {size} ({self.variation_type})"
 
     def clean(self) -> None:
         super().clean()
@@ -395,21 +395,21 @@ class ShareTypeVariation(JasminModel, TimeBoundMixin):
                     }
                 )
 
-            # Jokers (per-period opt-OUT) and on-off opt-in (per-period
-            # opt-IN) are mutually exclusive on the same share type — a member
-            # can't both actively confirm each delivery AND skip deliveries via
-            # jokers. Forbid the combination (mirror guard on ShareType.clean
-            # for the reverse direction).
+            # Jokers (per-period opt-OUT) and on-off opt-in (per-period opt-IN)
+            # are mutually exclusive on the same share type: a member can't both
+            # confirm each delivery AND skip some via jokers. An ended size
+            # stays savable, as ShareType.clean lets jokers in after its end.
             share_type = self.share_type
-            if share_type.amount_of_jokers or share_type.amount_of_donation_jokers:
+            ended = self.valid_until and self.valid_until < timezone.localdate()
+            if not ended and (
+                share_type.amount_of_jokers or share_type.amount_of_donation_jokers
+            ):
                 raise ValidationError(
                     {
                         "requires_optin": (
                             "On-off (per-delivery opt-in) can't be combined "
-                            "with jokers on the same share type — jokers are "
-                            "the opt-out mechanism and make no sense on an "
-                            "opt-in variation. Set the share type's jokers to "
-                            "0 first."
+                            "with jokers on the same share type. Set the share "
+                            "type's jokers to 0 first."
                         )
                     }
                 )

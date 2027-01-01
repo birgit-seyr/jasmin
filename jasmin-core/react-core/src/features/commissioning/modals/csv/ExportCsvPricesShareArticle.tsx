@@ -21,13 +21,16 @@ function usePriceRowsAtDate(
   loadedDate: string | null,
   filter: Pick<CommissioningShareArticleNetPricesListParams, "is_extra">,
 ) {
-  const { data, isLoading } = useCommissioningShareArticleNetPricesList(
-    { active_at_date: loadedDate ?? "", ...filter },
-    { query: { enabled: !!loadedDate } },
-  );
+  const { data, isLoading, isLoadingError, refetch } =
+    useCommissioningShareArticleNetPricesList(
+      { active_at_date: loadedDate ?? "", ...filter },
+      { query: { enabled: !!loadedDate } },
+    );
   return {
     rows: (data ?? null) as unknown as Record<string, unknown>[] | null,
     isLoading,
+    loadFailed: isLoadingError,
+    refetch: () => void refetch(),
   };
 }
 

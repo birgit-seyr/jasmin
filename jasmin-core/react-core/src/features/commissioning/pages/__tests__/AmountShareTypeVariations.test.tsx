@@ -432,7 +432,7 @@ describe("AmountShareTypeVariations counts", () => {
     expect(headerRows()).toEqual([
       [DELIVERY, "Veg", NO_BASE],
       // The base share's size, then a badge per add-on packed into the box.
-      ["S", "M", "MHoney·S", `${NO_BASE}Honey·S`],
+      ["S", "M", "MHoney S", `${NO_BASE}Honey S`],
     ]);
     // A day without a kind of box leaves its cell blank.
     expect(rows()).toEqual(WEEK_41_ROWS);

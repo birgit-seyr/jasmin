@@ -63,6 +63,7 @@ export interface ShareTypeVariation {
   /** @nullable */
   readonly subscriptions_valid_until_max: string | null;
   readonly has_open_ended_subscription: boolean;
+  readonly has_deliveries: boolean;
   valid_from: string;
   /** @nullable */
   valid_until?: string | null;

@@ -21,10 +21,11 @@ import pytest
 from django.core import mail
 from django.core.mail import get_connection
 from django.template import Engine, TemplateDoesNotExist, TemplateSyntaxError
+from django_tenants.utils import schema_context
 
 from apps.notifications.models import EmailLog, EmailTemplate
 from apps.shared.tenants.email_service import EmailService
-from apps.shared.tenants.models import TenantEmailConfig
+from apps.shared.tenants.models import Tenant, TenantEmailConfig
 
 
 @pytest.fixture
@@ -265,6 +266,26 @@ class TestEmailDispatch:
         assert seen["language"] == "de", (
             f"explicit 'deu' should normalize to 'de', got {seen['language']!r}"
         )
+
+    def test_a_background_job_writes_in_the_farms_language(self, tenant, email_config):
+        """Under ``schema_context`` the connection holds only the schema name."""
+        mail.outbox.clear()
+        Tenant.objects.filter(pk=tenant.pk).update(tenant_language="de")
+
+        with schema_context(tenant.schema_name):
+            sent = EmailService().send_email(
+                slug="accounts.password_reset",
+                to_emails=["maria@example.org"],
+                context={
+                    "tenant_name": "Test Tenant",
+                    "user": {"first_name": "Maria"},
+                    "reset_url": "https://app.example.org/reset/abc",
+                    "expires_minutes": "60",
+                },
+            )
+
+        assert sent is True
+        assert "Hallo Maria" in mail.outbox[0].body
 
     @pytest.mark.parametrize(
         ("connection", "error"),

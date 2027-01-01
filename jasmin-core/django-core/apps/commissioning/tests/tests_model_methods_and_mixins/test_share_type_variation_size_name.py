@@ -82,7 +82,7 @@ class TestTheField:
 
         assert variation.size_name == ""
         assert variation.size_label == "XL"
-        assert str(variation) == "Gemüse - Xl (physical)"
+        assert str(variation) == "Gemüse Xl (physical)"
 
     def test_a_named_row_reads_as_its_name(self, tenant):
         variation = ShareTypeVariationFactory(
@@ -90,7 +90,7 @@ class TestTheField:
         )
 
         assert variation.size_label == NAME
-        assert str(variation) == f"Gemüse - {NAME} (physical)"
+        assert str(variation) == f"Gemüse {NAME} (physical)"
 
     def test_the_database_fills_in_an_empty_name(self, tenant):
         """An insert that leaves the column out, as an older release would."""
@@ -200,9 +200,9 @@ class TestComposedLabels:
         unnamed_data = SubscriptionSerializer(unnamed).data
         named_data = SubscriptionSerializer(named).data
 
-        assert unnamed_data["share_type_variation_string"] == "Gemüse - S"
+        assert unnamed_data["share_type_variation_string"] == "Gemüse S"
         assert unnamed_data["share_type_variation_size_name"] == ""
-        assert named_data["share_type_variation_string"] == f"Gemüse - {NAME}"
+        assert named_data["share_type_variation_string"] == f"Gemüse {NAME}"
         assert named_data["share_type_variation_size"] == "M"
         assert named_data["share_type_variation_size_name"] == NAME
 
@@ -250,7 +250,7 @@ class TestComposedLabels:
         if isinstance(rows, dict):
             rows = rows["results"]
         labels = {row["id"]: row["share_type_variation_string"] for row in rows}
-        assert labels == {unnamed.id: "Gemüse - S", named.id: f"Gemüse - {NAME}"}
+        assert labels == {unnamed.id: "Gemüse S", named.id: f"Gemüse {NAME}"}
 
     def test_the_tour_overview_names_each_size(self, tenant):
         share_type = _vegetables()
@@ -268,7 +268,7 @@ class TestComposedLabels:
         assert [
             (entry["size"], entry["size_name"], entry["display_name"])
             for entry in metadata
-        ] == [("M", NAME, f"Gemüse - {NAME}"), ("S", "", "Gemüse - S")]
+        ] == [("M", NAME, f"Gemüse {NAME}"), ("S", "", "Gemüse S")]
 
     def test_the_variation_totals_carry_each_sizes_name(self, tenant, monkeypatch):
         share_type = _vegetables()

@@ -8,21 +8,21 @@
 import type { UserLanguageEnum } from './userLanguageEnum';
 
 /**
- * Full tenant payload — staff-only on read, admin-only on write.
+ * Full tenant payload — office tier only on read, admin-only on write.
  *
  * Read by:
- *   * Office / staff UI (``ConfigurationGeneral``, ``ConfigurationEmail``,
- *     reseller PDF generation, packing-list PDF headers) — these
- *     pages need ``iban`` / ``sepa_*`` / ``uid`` /
- *     ``organic_control_number`` / ``email_for_orders`` to render.
+ *   * Office UI (``ConfigurationGeneral``, ``ConfigurationEmail``,
+ *     reseller PDF generation) — these pages need ``iban`` /
+ *     ``sepa_*`` / ``uid`` / ``organic_control_number`` /
+ *     ``email_for_orders`` to render.
  *   * Admin UI when PATCHing the same fields.
  *
- * NOT read by member / customer pages. ``TenantViewSet.get_serializer_class``
- * routes non-staff callers to ``TenantNonStaffReadSerializer`` so those
- * fields aren't shipped to roles whose UI doesn't consume them — even
- * though the JWT is still tenant-scoped (no cross-tenant leak), the
- * operational-internal fields shouldn't ride along on every
- * ``useTenant()`` fetch a member or customer makes.
+ * NOT read by staff / gardener / member / customer pages.
+ * ``TenantViewSet.get_serializer_class`` routes callers outside the office
+ * tier to ``TenantNonStaffReadSerializer`` so those fields aren't shipped
+ * to roles whose UI doesn't consume them — even though the JWT is still
+ * tenant-scoped (no cross-tenant leak), the operational-internal fields
+ * shouldn't ride along on every ``useTenant()`` fetch they make.
  *
  * The ``settings`` / ``current_settings`` overlays live here, not on
  * ``CurrentTenantSerializer``, so anonymous callers don't receive tenant

@@ -80,7 +80,7 @@ export default function ConsentsSection() {
         setRevokeTargetId(null);
         setRevokeReason("");
       },
-      onError: (err) => notify.error(getErrorMessage(err)),
+      onError: (err) => notify.error(getErrorMessage(err, t("common.action_failed"))),
     },
   });
 

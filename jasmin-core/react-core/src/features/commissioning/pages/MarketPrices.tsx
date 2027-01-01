@@ -46,6 +46,7 @@ import {
   useCurrency,
   useInvalidateAfterTableMutation,
   useTableRowSelection,
+  useTenant,
   useYearWeekState,
 } from "@hooks/index";
 import { useTenantLanguageT } from "@hooks/configuration/useTenantLanguageT";
@@ -71,6 +72,9 @@ export default function MarketPrices() {
   const tenantT = useTenantLanguageT();
   const queryClient = useQueryClient();
   const { isOffice } = useRoles();
+  const { getSetting } = useTenant();
+  // A farm that imports its share amounts keeps no members in jasmin.
+  const keepsMembers = !getSetting("uploads_weekly_share_amount", false);
   const { formatCurrency } = useCurrency();
   const { selectedYear, setSelectedYear, selectedWeek, setSelectedWeek } =
     useYearWeekState();
@@ -280,7 +284,7 @@ export default function MarketPrices() {
           </Button>
         )}
       </div>
-      {isOffice && (
+      {isOffice && keepsMembers && (
         <div className="button-row-spaced flex-center-y section-divider">
           <MarketMemberListPrint />
         </div>
@@ -322,6 +326,7 @@ export default function MarketPrices() {
       />
       <ExplainerText>
         {t("explainers.market_prices")}
+        {keepsMembers && ` ${t("explainers.market_member_list")}`}
       </ExplainerText>
     </div>
   );

@@ -214,7 +214,8 @@ def anonymise_long_cancelled_members() -> dict[str, int]:
                 f"{blocked} ex-member(s), applicant(s) or trial member(s) past their "
                 "retention whose erasure is blocked by open records (coop shares, "
                 "invoices, subscriptions or charges). The office has to close "
-                "them; the backend log lists each as gdpr.ex_member_blocked.",
+                "them; the huey container's log (docker compose logs huey) lists "
+                "each as gdpr.ex_member_blocked.",
                 throttle_key=f"gdpr.ex_member_blocked:{tenant.schema_name}",
                 throttle_seconds=7 * 24 * 3600,
             )
@@ -874,8 +875,8 @@ def _send_deletion_burst_ops_alert(
 
     Single email per task run that lists both kinds — ops triage
     starts in the structured log lines (``grep "gdpr.deletion_*_burst"``)
-    and continues in the DRF admin / DB for the specific
-    ``DeletionRequest`` rows.
+    and continues with the ``DeletionRequest`` rows in the tenant's
+    schema.
     """
     lines: list[str] = []
     if lodge_bursts:

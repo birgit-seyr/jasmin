@@ -1,12 +1,12 @@
 import { useCallback, useRef, useState } from "react";
 import { notify } from "@shared/utils";
-import { getErrorMessage, getServerErrorMessage } from "@shared/utils/apiError";
+import { getServerErrorMessage } from "@shared/utils/apiError";
 
 export interface ModalMutationOptions<T> {
   /** Toast shown on success. Omit for a silent success. */
   successMessage?: string;
   /** Fallback toast on failure (the server message wins when present). */
-  errorMessage?: string;
+  errorMessage: string;
   /** Runs after a successful action — close the modal, patch the parent, … */
   onSuccess?: (result: T) => void;
 }
@@ -41,24 +41,20 @@ export function useModalMutation() {
   const run = useCallback(
     async <T,>(
       action: () => Promise<T>,
-      options?: ModalMutationOptions<T>,
+      options: ModalMutationOptions<T>,
     ): Promise<T | undefined> => {
       if (inFlight.current) return undefined;
       inFlight.current = true;
       setSaving(true);
       try {
         const result = await action();
-        if (options?.successMessage) notify.success(options.successMessage);
-        options?.onSuccess?.(result);
+        if (options.successMessage) notify.success(options.successMessage);
+        options.onSuccess?.(result);
         return result;
       } catch (error) {
         // Axios' and JS' own text ("Network Error") never replaces the
-        // caller's translated fallback; it shows only when there is none.
-        notify.error(
-          getServerErrorMessage(error) ??
-            options?.errorMessage ??
-            getErrorMessage(error),
-        );
+        // caller's translated fallback.
+        notify.error(getServerErrorMessage(error) ?? options.errorMessage);
         return undefined;
       } finally {
         inFlight.current = false;

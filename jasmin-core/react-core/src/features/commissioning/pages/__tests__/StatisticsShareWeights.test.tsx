@@ -154,8 +154,8 @@ const AUTUMN = [
   point(41, "medium", null),
 ];
 
-const SMALL = "Vegetables · S";
-const MEDIUM = "Vegetables · M";
+const SMALL = "Vegetables S";
+const MEDIUM = "Vegetables M";
 const TARGET_OF = (label: string) =>
   `commissioning.statistics_share_weights_target_of ${JSON.stringify({ label })}`;
 
@@ -266,7 +266,7 @@ describe("StatisticsShareWeights", () => {
     await screen.findByRole("table", { name: CHART });
 
     const bars = chart.series.filter((series) => !series.reference);
-    expect(bars.map((bar) => bar.label)).toEqual([SMALL, MEDIUM, "Eggs · L"]);
+    expect(bars.map((bar) => bar.label)).toEqual([SMALL, MEDIUM, "Eggs L"]);
     expect(bars.map((bar) => bar.color)).toEqual([
       ...colorRamp(VARIATION_PALETTE[0]!, 2, false),
       VARIATION_PALETTE[1]!.toLowerCase(),
@@ -381,8 +381,8 @@ describe("StatisticsShareWeights", () => {
     expect(api.shareWeightsSummary.mock.calls[0]![0]).toEqual({ start_date: "2026-01-01", end_date: "2026-12-31" });
     expect(cellsOf(SMALL)).toEqual([SMALL, "4", "2,525 ± 0,299 kg", "2,500 kg", "+0,100 kg"]);
     expect(cellsOf(MEDIUM)).toEqual([MEDIUM, "1", "3,800 kg", "4,000 kg", "−0,200 kg"]);
-    expect(cellsOf("Eggs · L")).toEqual(["Eggs · L", "0", "—", "—", "—"]);
-    expect(cellsOf("Vegetables · Family box")[1]).toBe("2");
+    expect(cellsOf("Eggs L")).toEqual(["Eggs L", "0", "—", "—", "—"]);
+    expect(cellsOf("Vegetables Family box")[1]).toBe("2");
   });
 
   it("names a size's series by the name of its last delivery where it has one", async () => {
@@ -396,7 +396,7 @@ describe("StatisticsShareWeights", () => {
     await screen.findByRole("table", { name: CHART });
 
     const bars = chart.series.filter((series) => !series.reference);
-    expect(bars.map((bar) => bar.label)).toEqual(["Vegetables · Big family box", MEDIUM]);
+    expect(bars.map((bar) => bar.label)).toEqual(["Vegetables Big family box", MEDIUM]);
   });
 
   it("gives each size in the figures its colour from the chart", async () => {

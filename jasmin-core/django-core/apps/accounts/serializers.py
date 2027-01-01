@@ -1,8 +1,9 @@
 """Serializers for the accounts app.
 
-Used primarily for OpenAPI schema generation via ``drf-spectacular``.
-The views themselves return plain ``Response`` payloads built from
-service-layer functions.
+The request serializers validate the payloads the views read. The
+response ones describe the OpenAPI schema (``drf-spectacular``): the
+views return plain ``Response`` payloads built from service-layer
+functions.
 """
 
 from __future__ import annotations

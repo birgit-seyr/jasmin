@@ -12,8 +12,8 @@ Empty strings and ``None`` pass through silently: ``blank=True``
 fields stay legitimately blank without this validator forcing the
 office to fill them. Callers that need "must be present" use the
 existing ``required`` flag or a separate check at the call site
-(e.g. ``apps/payments/services.py`` raises if a SEPA export can't
-find a creditor IBAN).
+(e.g. ``apps/payments/sepa_export.py`` raises if the farm has no
+creditor IBAN).
 """
 
 from __future__ import annotations

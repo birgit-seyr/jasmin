@@ -29,17 +29,17 @@ describe("getErrorMessage", () => {
       code: "share.past_week",
       message: "You can't edit a finalised week.",
     });
-    expect(getErrorMessage(err)).toBe("You can't edit a finalised week.");
+    expect(getErrorMessage(err, "Default")).toBe("You can't edit a finalised week.");
   });
 
   it("falls back to legacy { error } shape", () => {
     const err = axiosErrorWith({ error: "Legacy boom" });
-    expect(getErrorMessage(err)).toBe("Legacy boom");
+    expect(getErrorMessage(err, "Default")).toBe("Legacy boom");
   });
 
   it("falls back to DRF { detail } shape", () => {
     const err = axiosErrorWith({ detail: "Not found." });
-    expect(getErrorMessage(err)).toBe("Not found.");
+    expect(getErrorMessage(err, "Default")).toBe("Not found.");
   });
 
   it("falls back to the first DRF field error", () => {
@@ -47,15 +47,11 @@ describe("getErrorMessage", () => {
       email: ["Enter a valid email."],
       password: ["Too short."],
     });
-    expect(getErrorMessage(err)).toBe("Enter a valid email.");
+    expect(getErrorMessage(err, "Default")).toBe("Enter a valid email.");
   });
 
   it("uses the supplied fallback for non-axios errors", () => {
     expect(getErrorMessage({}, "Default")).toBe("Default");
-  });
-
-  it("uses Error.message for thrown JS errors", () => {
-    expect(getErrorMessage(new Error("Plain JS"))).toBe("Plain JS");
   });
 
   it("keeps a thrown JS error's message ahead of the fallback", () => {
@@ -102,9 +98,5 @@ describe("getServerErrorMessage", () => {
     ["anything else", {}],
   ])("returns nothing for %s, leaving the caller its own message", (_, err) => {
     expect(getServerErrorMessage(err)).toBeUndefined();
-  });
-
-  it("leaves getErrorMessage without a fallback on the axios text", () => {
-    expect(getErrorMessage(axiosErrorWith({}, 503))).toBe("Request failed");
   });
 });

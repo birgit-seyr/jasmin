@@ -54,16 +54,18 @@ from .markets_viewsets import (
     ScaleTaxCodeViewSet,
 )
 from .member_loans_viewsets import MemberLoanViewSet
-from .members_viewsets import MemberViewSet, SubscriptionViewSet
+from .members_viewsets import MemberViewSet
 from .offers_viewsets import OfferViewSet
 from .organic_certificates_viewsets import OrganicCertificateViewSet
-from .reseller_packing_list_viewsets import CommissioningListResellersViewSet
-from .resellers_viewsets import (
-    CrateOrderContentViewSet,
+from .reseller_documents_viewsets import (
     DeliveryNoteResellerContentViewSet,
     DeliveryNoteResellerViewSet,
     InvoiceResellerContentViewSet,
     InvoiceResellerViewSet,
+)
+from .reseller_packing_list_viewsets import CommissioningListResellersViewSet
+from .resellers_viewsets import (
+    CrateOrderContentViewSet,
     OfferGroupViewSet,
     OrderContentViewSet,
     ResellerViewSet,
@@ -88,6 +90,7 @@ from .shares_viewsets import (
     ShareTypeViewSet,
     VirtualComponentsViewSet,
 )
+from .subscriptions_viewsets import SubscriptionViewSet
 from .variation_prices_and_weights_viewsets import (
     ShareTypeVariationGrossPriceViewSet,
     ShareTypeVariationTargetWeightViewSet,

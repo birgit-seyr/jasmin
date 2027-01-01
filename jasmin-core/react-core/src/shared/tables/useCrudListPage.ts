@@ -19,6 +19,7 @@ interface ListQueryResult {
   data?: unknown;
   isLoading: boolean;
   isFetching: boolean;
+  isError: boolean;
 }
 
 /**
@@ -85,6 +86,9 @@ export interface CrudListPageApi<TRow extends TableRecord> {
   setSearchText: (searchText: string) => void;
   isLoading: boolean;
   isFetching: boolean;
+  /** The list couldn't be loaded, and no retry is running. Hand it to
+   *  `EditableTable`, with `invalidate` as its `onRetry`. */
+  loadError: boolean;
   apiFunctions: ApiFunctions;
   onSaveSuccess: EditableTableProps<TRow>["onSaveSuccess"];
   onDeleteSuccess: EditableTableProps<TRow>["onDeleteSuccess"];
@@ -193,6 +197,7 @@ export function useCrudListPage<
     setSearchText,
     isLoading,
     isFetching,
+    loadError: query.isError && !isFetching,
     apiFunctions,
     onSaveSuccess,
     onDeleteSuccess,

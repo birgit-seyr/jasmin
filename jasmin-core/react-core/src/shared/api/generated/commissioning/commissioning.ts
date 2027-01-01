@@ -904,7 +904,7 @@ id: string}
       return useMutation(getCommissioningAbosDestroyMutationOptions(options), queryClient);
     }
     /**
- * Cancel a confirmed subscription with effect from `effective_at` (YYYY-MM-DD). Truncates the term, deletes future ShareDeliveries, drops PLANNED charges past the new end and re-plans the rest. ISSUED/PAID/FAILED/WAIVED charges are never touched.
+ * Cancel a confirmed subscription with effect from `effective_at` (YYYY-MM-DD). Truncates the term, deletes future ShareDeliveries, drops PLANNED charges past the new end and re-plans the rest. ISSUED/PAID/FAILED/WAIVED charges are never touched. An unconfirmed renewal is deleted; a confirmed one is withdrawn only with `cancel_renewal`.
  * @param id Ein eindeutiger Wert, der subscription identifiziert.
  */
 export const commissioningAbosCancelCreate = (
@@ -961,7 +961,7 @@ const {mutation: mutationOptions} = options ?
 /** Ein eindeutiger Wert, der subscription identifiziert. */
 id: string;data?: CommissioningAbosCancelCreateBody}
 
-    /** Cancel a confirmed subscription with effect from `effective_at` (YYYY-MM-DD). Truncates the term, deletes future ShareDeliveries, drops PLANNED charges past the new end and re-plans the rest. ISSUED/PAID/FAILED/WAIVED charges are never touched. */
+    /** Cancel a confirmed subscription with effect from `effective_at` (YYYY-MM-DD). Truncates the term, deletes future ShareDeliveries, drops PLANNED charges past the new end and re-plans the rest. ISSUED/PAID/FAILED/WAIVED charges are never touched. An unconfirmed renewal is deleted; a confirmed one is withdrawn only with `cancel_renewal`. */
 export const useCommissioningAbosCancelCreate = <TError = ErrorResponse,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commissioningAbosCancelCreate>>, TError,CommissioningAbosCancelCreateMutationVariables, TContext>, }
  , queryClient?: QueryClient): UseMutationResult<

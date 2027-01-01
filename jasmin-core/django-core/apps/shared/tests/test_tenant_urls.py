@@ -1,4 +1,5 @@
-"""The frontend base URL that tenant emails build their links on."""
+"""The current tenant, its name and the frontend base URL that tenant emails
+build their links on."""
 
 from __future__ import annotations
 
@@ -11,7 +12,7 @@ from django.test.utils import CaptureQueriesContext
 from django_tenants.utils import schema_context
 
 from apps.commissioning.tasks import _office_review_url
-from apps.shared.tenant_urls import frontend_base_url
+from apps.shared.tenant_urls import current_tenant, frontend_base_url, tenant_name
 from apps.shared.tenants.models import Domain
 
 pytestmark = pytest.mark.django_db
@@ -31,6 +32,24 @@ def _link_settings(settings):
 
 def test_frontend_base_url_setting_is_defined():
     assert settings.FRONTEND_BASE_URL
+
+
+class TestCurrentTenant:
+    def test_a_request_has_the_tenant_itself(self, tenant):
+        with CaptureQueriesContext(connection) as queries:
+            assert current_tenant() is tenant
+            assert tenant_name() == tenant.name
+        assert _selects(queries) == 0
+
+    def test_schema_context_finds_the_tenant_by_its_schema(self, tenant):
+        with schema_context(tenant.schema_name):
+            assert current_tenant() == tenant
+            assert tenant_name() == tenant.name != ""
+
+    def test_a_schema_without_a_tenant_has_no_name(self, tenant):
+        with schema_context("no_such_tenant"):
+            assert current_tenant() is None
+            assert tenant_name() == ""
 
 
 class TestFrontendBaseUrl:

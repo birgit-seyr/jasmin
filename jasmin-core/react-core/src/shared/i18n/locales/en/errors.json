@@ -68,6 +68,7 @@
     "cancel_draft": "Draft subscriptions cannot be canceled — delete them instead.",
     "renewal_chain_number_missing": "The predecessor subscription has no subscription number to inherit — fix the predecessor's numbering first, then renew again.",
     "term_already_renewed": "Subscription {{predecessor}} already continues with {{renewal}} from {{renewal_valid_from}}. Confirm or edit that one — or delete it first — instead of adding another.",
+    "predecessor_cancelled": "Subscription {{predecessor}} is canceled, so its renewal can't be confirmed. Delete the renewal; if the member is to continue, create a new subscription.",
     "term_predecessor_ambiguous": "{{count}} subscriptions of this member and share type end on {{valid_until}}, so it can't be told which one this one continues. Renew the right one with \"Renew selected\" in the subscription list and adjust the draft.",
     "import": {
       "station_day_incomplete": "Provide both the delivery station and the delivery day, or leave both blank.",
@@ -209,6 +210,7 @@
     "gross_price_in_use": "This price can't be deleted because the size already has subscriptions.",
     "in_use": "This size is still in use (by subscriptions, with prices or as part of a composite size, say) and can't be deleted.",
     "part_of_composed_size": "This size is part of \"{{composed_sizes}}\", so it can't be composite itself. Take it out there first.",
+    "optin_locked": "Whether a size is on-off can't change once it has deliveries: past ones would be billed differently too. Give the new rule to a new row of the same size.",
     "size_unknown": "Share type \"{{share_type}}\" has no size \"{{size}}\" active on {{date}}.",
     "size_ambiguous": "Share type \"{{share_type}}\" has {{matches}} sizes \"{{size}}\" active on {{date}}."
   },
@@ -247,7 +249,6 @@
     "variation_outside_share_option": "The input holds amounts for sizes of another share option — please reload the page."
   },
   "delivery_note": {
-    "finalize_failed": "Could not finalize the delivery note before creating the invoice.",
     "not_found": "Delivery note not found.",
     "already_exists": "A delivery note already exists for this order.",
     "already_finalized": "This delivery note is already finalized and can no longer be changed.",
@@ -304,6 +305,7 @@
     "cannot_storno_storno": "Cannot cancel a cancellation.",
     "already_exists": "An invoice already exists for this delivery note.",
     "nothing_to_invoice": "The delivery note has no lines to invoice.",
+    "line_holds_delivery_note": "Only this line still links the invoice to its delivery note. Add the right line first, or delete the whole draft.",
     "already_finalized": "This invoice is already finalized and can no longer be changed.",
     "dn_not_finalized": "The delivery note is not finalized yet.",
     "empty": "Cannot finalize an invoice with no items.",
@@ -664,6 +666,7 @@
     "no_running_week": "None of the sizes with an amount runs in the planned weeks. Choose weeks in which one runs."
   },
   "documentation": {
+    "amount_differs": "Another amount has been entered for \"{{article}}\" in the meantime. Nothing was set as expected.",
     "invalid_model": "Invalid documentation model.",
     "past_day_additional_amount": "This day is in the past, so its additional amount can no longer be changed.",
     "week_mismatch": "This entry belongs to another week — please reload the page and try again."

@@ -2,7 +2,7 @@
 # Managed by scripts/mypy_baseline.py; do not hand-edit.
 # Regenerate after fixing findings:
 #     poetry run python scripts/mypy_baseline.py freeze
-# 211 finding(s).
+# 208 finding(s).
 
 apps/accounts/models.py: "_T" has no attribute "set_password"  [attr-defined]
 apps/accounts/services/auth_service.py: Argument 1 to "update_last_login" has incompatible type "None"; expected "type[JasminUser]"  [arg-type]
@@ -78,7 +78,6 @@ apps/commissioning/services/documentation_summary_service.py: "type[JasminModel]
 apps/commissioning/services/documentation_summary_service.py: "type[JasminModel]" has no attribute "active"  [attr-defined]
 apps/commissioning/services/documentation_summary_service.py: "type[JasminModel]" has no attribute "active"  [attr-defined]
 apps/commissioning/services/documentation_summary_service.py: "type[JasminModel]" has no attribute "objects"  [attr-defined]
-apps/commissioning/services/documentation_summary_service.py: Argument "harvest_sums" to "_build_result_entry" of "DocumentationSummaryService" has incompatible type "tuple[float | None, float | None, float | None, float | None] | None"; expected "tuple[float, float, float, float] | None"  [arg-type]
 apps/commissioning/services/forecast_service.py: Argument 2 to "split_forecast_amount_by_weight" has incompatible type "dict[str, Decimal | None]"; expected "dict[Any, Decimal | int | float | None]"  [arg-type]
 apps/commissioning/services/invoice_service.py: Item "None" of "OrderContent | None" has no attribute "order_id"  [union-attr]
 apps/commissioning/services/member_email.py: List item 0 has incompatible type "str | None"; expected "str"  [list-item]
@@ -157,8 +156,6 @@ apps/commissioning/viewsets/documentation_viewsets.py: Argument 3 to "update_add
 apps/commissioning/viewsets/documentation_viewsets.py: Incompatible return value type (got "StreamingHttpResponse", expected "HttpResponse")  [return-value]
 apps/commissioning/viewsets/member_loans_viewsets.py: Argument 1 of "perform_create" is incompatible with supertype "rest_framework.mixins.CreateModelMixin"; supertype defines the argument type as "BaseSerializer[Any]"  [override]
 apps/commissioning/viewsets/members_viewsets.py: Attribute "active_subscriptions_count" already defined on "apps.commissioning.models.members.Member"  [no-redef]
-apps/commissioning/viewsets/members_viewsets.py: Unsupported target for indexed assignment ("Mapping[str, Any]")  [index]
-apps/commissioning/viewsets/members_viewsets.py: Unsupported target for indexed assignment ("Mapping[str, Any]")  [index]
 apps/commissioning/viewsets/resellers_viewsets.py: Argument "order_content_id" to "update_order_content" of "OrderContentService" has incompatible type "Any | None"; expected "str"  [arg-type]
 apps/commissioning/viewsets/resellers_viewsets.py: Argument 1 to "delete_order_content" of "OrderContentService" has incompatible type "Any | None"; expected "str"  [arg-type]
 apps/commissioning/viewsets/resellers_viewsets.py: Incompatible default for parameter "pk" (default has type "None", parameter has type "str")  [assignment]

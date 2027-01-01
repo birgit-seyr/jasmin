@@ -73,8 +73,7 @@ function asAxiosError(
 
 /**
  * Return the most relevant message for a caught error: the server's reason
- * (`getServerErrorMessage`), else the caller's `fallback`, else the error's
- * own text.
+ * (`getServerErrorMessage`), else the caller's translated `fallback`.
  *
  * A failed request whose server gave no reason shows the `fallback` rather
  * than axios' own English ("Request failed with status code 503", "Network
@@ -86,13 +85,12 @@ function asAxiosError(
  *   try { await api.doThing(); }
  *   catch (err) { notify.error(getErrorMessage(err, t("common.action_failed"))); }
  */
-export function getErrorMessage(err: unknown, fallback?: string): string {
+export function getErrorMessage(err: unknown, fallback: string): string {
   const serverMessage = getServerErrorMessage(err);
   if (serverMessage) return serverMessage;
-  const axiosErr = asAxiosError(err);
-  if (axiosErr) return fallback || axiosErr.message || "Request failed";
+  if (asAxiosError(err)) return fallback;
   if (err instanceof Error && err.message) return err.message;
-  return fallback || "Request failed";
+  return fallback;
 }
 
 /**

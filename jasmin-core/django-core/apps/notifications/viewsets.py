@@ -107,18 +107,8 @@ def _tenant_language() -> str:
     """
     from core.tenant_db import connection
 
-    tenant = connection.tenant
-    raw = getattr(tenant, "tenant_language", None)
-    lang = normalize_language(raw)
-    logger.info(
-        "email_templates: tenant=%s tenant_language=%r resolved=%r",
-        connection.schema_name,
-        raw,
-        lang,
-    )
-    if lang:
-        return lang
-    return DEFAULT_LANGUAGE
+    language = getattr(connection.tenant, "tenant_language", None)
+    return normalize_language(language) or DEFAULT_LANGUAGE
 
 
 def _resolve_language(request: Request) -> str:

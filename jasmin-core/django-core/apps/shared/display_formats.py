@@ -23,6 +23,7 @@ from typing import Any
 from django.utils import timezone
 
 from apps.shared.money import round_money
+from apps.shared.tenant_urls import current_tenant
 
 # ``[escaped text]``, or a run of one letter — dayjs reads ``MMM`` as one token
 # (a month name), not as ``MM`` followed by ``M``.
@@ -107,18 +108,8 @@ class DisplayFormats:
 
     @classmethod
     def current(cls) -> DisplayFormats:
-        """The formats of the tenant the connection is on.
-
-        A request carries the tenant itself. Under ``schema_context`` — Huey
-        workers, management commands — the connection holds only the schema
-        name, so the tenant is looked up by it.
-        """
-        from apps.shared.tenants.models import Tenant
-        from core.tenant_db import connection
-
-        tenant = connection.tenant
-        if not isinstance(tenant, Tenant):
-            tenant = Tenant.objects.filter(schema_name=connection.schema_name).first()
+        """The formats of the tenant the connection is on."""
+        tenant = current_tenant()
         return cls() if tenant is None else cls.of(tenant)
 
     def format_date(self, value: dt.date | None) -> str:

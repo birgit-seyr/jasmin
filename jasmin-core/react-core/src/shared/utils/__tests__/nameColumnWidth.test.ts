@@ -49,14 +49,14 @@ describe("withSizeName", () => {
   it("keeps the strings that end in a name and drops those ending in a code", () => {
     expect(
       withSizeName([
-        "Gemüse - Familienkiste",
-        "Gemüse - FULL",
-        "Obst – M",
-        "Obst – Große Kiste",
+        "Gemüse Familienkiste",
+        "Gemüse FULL",
+        "Obst M",
+        "Obst Große Kiste",
         "Gemüse",
         null,
         undefined,
       ]),
-    ).toEqual(["Gemüse - Familienkiste", "Obst – Große Kiste"]);
+    ).toEqual(["Gemüse Familienkiste", "Obst Große Kiste"]);
   });
 });

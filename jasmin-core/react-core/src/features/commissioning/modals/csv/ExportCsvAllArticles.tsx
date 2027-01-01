@@ -4,10 +4,7 @@ import {
   useCommissioningCrateNetPricesList,
   useCommissioningShareArticlesList,
 } from "@shared/api/generated/commissioning/commissioning";
-import type {
-  CrateNetPrice,
-  ShareArticle,
-} from "@shared/api/generated/models";
+import type { CrateNetPrice } from "@shared/api/generated/models";
 import { useCurrency, useTenant } from "@hooks/index";
 import { crateNetPricesAtDate } from "./crateNetPricesAtDate";
 import ExportCsvAtDateModal, {
@@ -53,26 +50,31 @@ interface ExportCsvAllArticlesProps {
  */
 function useAllArticleRowsAtDate(loadedDate: string | null) {
   // ── Articles + their active price (server-side join) ───────────────
-  const { data: articleData, isLoading: articleLoading } =
-    useCommissioningShareArticlesList(
-      {
-        include_extra: true,
-        get_price_info: true,
-        is_data_list: true,
-        price_date: loadedDate ?? "",
-      },
-      { query: { enabled: !!loadedDate } },
-    );
+  const {
+    data: articleData,
+    isLoading: articleLoading,
+    isLoadingError: articleLoadFailed,
+    refetch: refetchArticles,
+  } = useCommissioningShareArticlesList(
+    {
+      include_extra: true,
+      get_price_info: true,
+      is_data_list: true,
+      price_date: loadedDate ?? "",
+    },
+    { query: { enabled: !!loadedDate } },
+  );
 
   // ── Crate prices (client-side date filter) ────────────────────────
-  const { data: cratePricesRaw, isLoading: crateLoading } =
-    useCommissioningCrateNetPricesList(
-      {},
-      { query: { enabled: !!loadedDate } },
-    );
-
-  const loading = articleLoading || crateLoading;
-  const isReady = !!loadedDate && !loading;
+  const {
+    data: cratePricesRaw,
+    isLoading: crateLoading,
+    isLoadingError: crateLoadFailed,
+    refetch: refetchCrates,
+  } = useCommissioningCrateNetPricesList(
+    {},
+    { query: { enabled: !!loadedDate } },
+  );
 
   const activeCratePrices = useMemo<CrateNetPrice[]>(
     () =>
@@ -83,9 +85,10 @@ function useAllArticleRowsAtDate(loadedDate: string | null) {
   );
 
   const rows = useMemo<Record<string, unknown>[] | null>(() => {
-    if (!isReady) return null;
-    const articles = (articleData ?? []) as ShareArticle[];
-    const articleRows: Record<string, unknown>[] = articles.map((a) => ({
+    // No rows until both lists are there: a list that failed, or waits for the
+    // connection, would be missing from the file without a word.
+    if (!loadedDate || !articleData || !cratePricesRaw) return null;
+    const articleRows: Record<string, unknown>[] = articleData.map((a) => ({
       ...(a as unknown as Record<string, unknown>),
       __row_type: "article",
     }));
@@ -96,9 +99,17 @@ function useAllArticleRowsAtDate(loadedDate: string | null) {
       crate_price: p.price,
     }));
     return [...articleRows, ...crateRows];
-  }, [isReady, articleData, activeCratePrices]);
+  }, [loadedDate, articleData, cratePricesRaw, activeCratePrices]);
 
-  return { rows, isLoading: loading };
+  return {
+    rows,
+    isLoading: articleLoading || crateLoading,
+    loadFailed: articleLoadFailed || crateLoadFailed,
+    refetch: () => {
+      void refetchArticles();
+      void refetchCrates();
+    },
+  };
 }
 
 export default function ExportCsvAllArticles({

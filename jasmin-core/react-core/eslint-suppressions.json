@@ -647,11 +647,6 @@
       "count": 3
     }
   },
-  "src/features/configuration/pages/__tests__/ConfigurationApp.test.tsx": {
-    "@typescript-eslint/no-unsafe-assignment": {
-      "count": 2
-    }
-  },
   "src/features/configuration/pages/__tests__/ConfigurationDeliveryDays.test.tsx": {
     "@typescript-eslint/no-unsafe-return": {
       "count": 4

@@ -39,15 +39,32 @@ function isValidationFailure(error: unknown): error is ValidationFailure {
   return Array.isArray((error as ValidationFailure | null)?.errorFields);
 }
 
-/** The title of the column showing `field`, as text, else the field's name. */
-export function columnTitle(
-  columns: ReadonlyArray<{ dataIndex?: unknown; title?: ReactNode }>,
+interface TitledColumn {
+  dataIndex?: unknown;
+  title?: ReactNode;
+  children?: ReadonlyArray<TitledColumn>;
+}
+
+function findTitle(
+  columns: ReadonlyArray<TitledColumn>,
   field: string,
 ): string {
-  return (
-    nodeText(columns.find((column) => column.dataIndex === field)?.title) ||
-    field
-  );
+  for (const column of columns) {
+    const title =
+      (column.dataIndex === field && nodeText(column.title)) ||
+      findTitle(column.children ?? [], field);
+    if (title) return title;
+  }
+  return "";
+}
+
+/** The title of the column showing `field`, inside a column group too, as
+ *  text, else the field's name. */
+export function columnTitle(
+  columns: ReadonlyArray<TitledColumn>,
+  field: string,
+): string {
+  return findTitle(columns, field) || field;
 }
 
 /** The banner for a row the form refused: the required fields left empty by

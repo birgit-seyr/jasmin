@@ -35,11 +35,13 @@ vi.mock("react-i18next", () => ({
   initReactI18next: { type: "3rdParty", init: () => {} },
 }));
 
+const farmSettings = vi.hoisted(() => ({ values: {} as Record<string, unknown> }));
 vi.mock("@hooks/configuration/useTenant", async () => {
   const { makeUseTenantMock } = await import("@/test/tenantMock");
   const tenant = makeUseTenantMock({
     tenantName: "Sunny Acre Farm",
     logoUrl: "https://example.test/logo.png",
+    getSetting: (key, defaultValue) => farmSettings.values[key] ?? defaultValue,
   });
   return { useTenant: () => tenant };
 });
@@ -269,6 +271,7 @@ function renderPage() {
 
 beforeEach(() => {
   authState.roles = ["office"];
+  farmSettings.values = {};
   table.props = null;
   pdfProps.last = null;
   orderPdfProps.last = null;
@@ -601,6 +604,18 @@ describe("MarketPrices", () => {
       screen.getByRole("button", { name: "commissioning.market_order_list_pdf" })
         .parentElement,
     ).toBe(priceList.parentElement);
+    expect(screen.getByText(/explainers\.market_member_list/)).toBeInTheDocument();
+  });
+
+  it("offers no member list where the share amounts are imported", async () => {
+    farmSettings.values = { uploads_weekly_share_amount: true };
+    renderPage();
+    await screen.findByTestId("row-price-1");
+
+    expect(
+      screen.queryByRole("button", { name: "commissioning.market_member_list_pdf" }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText("explainers.market_prices")).toBeInTheDocument();
   });
 
   it("downloads the week's scale file", async () => {

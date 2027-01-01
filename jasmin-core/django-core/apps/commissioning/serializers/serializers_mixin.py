@@ -316,7 +316,7 @@ class MemberStringFieldMixin:
 class ShareTypeVariationStringMixin:
     """Provides ``get_share_type_variation_string`` for a
     ``share_type_variation_string = SerializerMethodField()`` — the combined
-    ``<ShareType name> - <size>`` label the abos tables show for a variation,
+    ``<ShareType name> <size>`` label the abos tables show for a variation,
     mirrored on the delivery-pause rows so a pause reads the same way as the
     subscription it affects. Subclasses override ``_resolve_variation(obj)``
     (default ``obj.share_type_variation``); the formatter is shared so the
@@ -327,7 +327,7 @@ class ShareTypeVariationStringMixin:
 
     @staticmethod
     def _format_variation_string(variation) -> str:
-        return f"{variation.share_type.name} - {variation.size_label}"
+        return f"{variation.share_type.name} {variation.size_label}"
 
     def get_share_type_variation_string(self, obj) -> str:
         return self._format_variation_string(self._resolve_variation(obj))

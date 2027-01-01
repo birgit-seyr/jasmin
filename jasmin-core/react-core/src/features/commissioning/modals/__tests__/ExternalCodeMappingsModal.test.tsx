@@ -145,10 +145,10 @@ const DELIVERY_DAYS: SharesDeliveryDay[] = [
 ];
 
 // The internal objects as the modal labels them, dated in the default format.
-const VEG_S = "var-veg-s — Vegetables · commissioning.S · 06.01.2025 → 28.12.2025";
-const VEG_S_2026 = "var-veg-s-2026 — Vegetables · Family box · 29.12.2025";
-const VEG_L = "var-veg-l — Vegetables · commissioning.L · 06.01.2025";
-const BREAD = "var-bread — Bread · commissioning.ONE_SIZE · 06.01.2025";
+const VEG_S = "var-veg-s — Vegetables commissioning.S · 06.01.2025 → 28.12.2025";
+const VEG_S_2026 = "var-veg-s-2026 — Vegetables Family box · 29.12.2025";
+const VEG_L = "var-veg-l — Vegetables commissioning.L · 06.01.2025";
+const BREAD = "var-bread — Bread commissioning.ONE_SIZE · 06.01.2025";
 const MILL = "station-mill — Mill · Vienna";
 const FARM = "station-farm — Farm";
 const UNNAMED_STATION = "station-new — import_shares.mappings.no_label";
@@ -535,12 +535,12 @@ describe("ExternalCodeMappingsModal contents", () => {
     await renderOpen();
 
     expect(cellOf(rowOf("VEG-S"), INTERNAL).textContent).toBe(
-      "var-veg-s — Vegetables · commissioning.S · 01/06/2025 → 12/28/2025",
+      "var-veg-s — Vegetables commissioning.S · 01/06/2025 → 12/28/2025",
     );
     await editMapping("VEG-S");
     expect((await optionsOf(INTERNAL)).slice(0, 2)).toEqual([
-      "var-veg-s — Vegetables · commissioning.S · 01/06/2025 → 12/28/2025",
-      "var-veg-s-2026 — Vegetables · Family box · 12/29/2025",
+      "var-veg-s — Vegetables commissioning.S · 01/06/2025 → 12/28/2025",
+      "var-veg-s-2026 — Vegetables Family box · 12/29/2025",
     ]);
   });
 

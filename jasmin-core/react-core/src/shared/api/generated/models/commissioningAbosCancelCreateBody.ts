@@ -9,4 +9,5 @@
 export type CommissioningAbosCancelCreateBody = {
   effective_at: string;
   reason?: string;
+  cancel_renewal?: boolean;
 };

@@ -67,7 +67,12 @@ const ROWS: Row[] = [
 ];
 
 const resource: CrudResource<Row> = {
-  useList: () => ({ data: ROWS, isLoading: false, isFetching: false }),
+  useList: () => ({
+    data: ROWS,
+    isLoading: false,
+    isFetching: false,
+    isError: false,
+  }),
   create: vi.fn().mockResolvedValue({}),
   update: vi.fn().mockResolvedValue({}),
   delete: vi.fn().mockResolvedValue({}),
@@ -164,6 +169,44 @@ describe("CrudListPage", () => {
 
     fireEvent.click(screen.getByTestId("hide-inactive"));
     expect(names()).toEqual(["New", "Retired", "Inactive"]);
+  });
+
+  it.each([
+    { state: "loaded", isError: false, isFetching: false, loadError: false },
+    { state: "failed", isError: true, isFetching: false, loadError: true },
+    { state: "failed, loading again", isError: true, isFetching: true, loadError: false },
+  ])("tells the table whether the load failed: $state", ({ isError, isFetching, loadError }) => {
+    renderPage({
+      resource: {
+        ...resource,
+        useList: () => ({ data: undefined, isLoading: false, isFetching, isError }),
+      },
+    });
+
+    expect(tableProps().loadError).toBe(loadError);
+  });
+
+  it("loads the list again when the table asks for a retry", async () => {
+    const request = vi
+      .fn<() => Promise<Row[]>>()
+      .mockRejectedValueOnce(new Error("Network Error"))
+      .mockResolvedValue(ROWS);
+    const failingList: CrudResource<Row> = {
+      ...resource,
+      useList: () => useQuery({ queryKey: ["storages"], queryFn: request }),
+    };
+    renderPage({ resource: failingList });
+    await waitFor(() => expect(tableProps().loadError).toBe(true));
+
+    act(() => (tableProps().onRetry as () => void)());
+
+    await waitFor(() =>
+      expect((tableProps().initialData as Row[]).map((r) => r.name)).toEqual([
+        "Active",
+      ]),
+    );
+    expect(tableProps().loadError).toBe(false);
+    expect(request).toHaveBeenCalledTimes(2);
   });
 
   it("customEdit stamps the new-row defaults on the key === -1 draft only", () => {

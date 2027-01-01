@@ -32,10 +32,10 @@ export const VARIATION_PALETTE_DARK = [
 ] as const;
 
 /** A variation's name in a chart legend: its share type and its size label,
- *  "Vegetables · S"; either alone when the other is empty. */
+ *  "Vegetables S"; either alone when the other is empty. */
 export function variationLabel(
   shareTypeName: string | null | undefined,
   sizeLabel: string,
 ): string {
-  return [shareTypeName, sizeLabel].filter(Boolean).join(" · ");
+  return [shareTypeName, sizeLabel].filter(Boolean).join(" ");
 }

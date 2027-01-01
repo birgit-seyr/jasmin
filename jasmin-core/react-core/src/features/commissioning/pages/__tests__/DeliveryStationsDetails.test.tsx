@@ -504,8 +504,8 @@ describe("DeliveryStationsDetails pickup table", () => {
       ["commissioning.pickup_name", "Veg", "commissioning.no_base_combination"],
       [
         "commissioning.S",
-        "commissioning.MHoney·commissioning.M",
-        "commissioning.no_base_combinationBread·commissioning.L",
+        "commissioning.MHoney commissioning.M",
+        "commissioning.no_base_combinationBread commissioning.L",
       ],
     ]);
     expect(tableRows()).toEqual([

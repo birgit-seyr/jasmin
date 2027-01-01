@@ -238,6 +238,7 @@ describe("TimeBoundEditorModal loading", () => {
     renderModal({ fkValue: null });
 
     expect(await screen.findByText("table.no_data")).toBeInTheDocument();
+    expect(screen.queryByText("table.load_failed_title")).not.toBeInTheDocument();
     expect(api.list).not.toHaveBeenCalled();
   });
 
@@ -270,6 +271,44 @@ describe("TimeBoundEditorModal loading", () => {
 
     expect(await screen.findByText("Winter")).toBeInTheDocument();
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+
+  it("offers a retry instead of an empty table when the prices can't be loaded", async () => {
+    api.list.mockRejectedValueOnce(new Error("Network Error"));
+    const { onSave } = renderModal();
+
+    expect(await screen.findByText("table.load_failed_title")).toBeInTheDocument();
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    expect(addButton()).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "table.retry" }));
+
+    expect(await screen.findByText("Winter")).toBeInTheDocument();
+    expect(screen.queryByText("table.load_failed_title")).not.toBeInTheDocument();
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it("keeps the loaded prices when loading them again fails, and says so", async () => {
+    const { onSave } = renderModal();
+    await screen.findByText("Winter");
+    api.list.mockRejectedValueOnce(new Error("Network Error"));
+
+    await userEvent.click(
+      within(rowOf("Winter")).getByRole("button", { name: "table.delete" }),
+    );
+    await userEvent.click(await screen.findByRole("button", { name: "table.yes" }));
+
+    expect(await screen.findByText("table.load_failed_title")).toBeInTheDocument();
+    expect(screen.getByText("Summer")).toBeInTheDocument();
+    expect(onSave).toHaveBeenCalledTimes(1);
+
+    await userEvent.click(screen.getByRole("button", { name: "table.retry" }));
+
+    await waitFor(() =>
+      expect(screen.queryByText("table.load_failed_title")).not.toBeInTheDocument(),
+    );
+    expect(screen.getByText("Summer")).toBeInTheDocument();
+    expect(onSave).toHaveBeenCalledTimes(1);
   });
 
   it("settles after mounting instead of re-rendering in a loop", async () => {

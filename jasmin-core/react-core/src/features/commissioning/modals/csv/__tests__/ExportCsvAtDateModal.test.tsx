@@ -71,12 +71,17 @@ const NOW = new Date(2026, 9, 7, 12, 0);
 
 /** The row hook a consumer wires: one query per loaded date, nothing before. */
 function usePriceRows(loadedDate: string | null) {
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isLoadingError, refetch } = useQuery({
     queryKey: ["prices", loadedDate],
     queryFn: () => api.listRows(loadedDate as string),
     enabled: !!loadedDate,
   });
-  return { rows: data ?? null, isLoading };
+  return {
+    rows: data ?? null,
+    isLoading,
+    loadFailed: isLoadingError,
+    refetch: () => void refetch(),
+  };
 }
 
 const COLUMNS: ExportCsvColumn[] = [
@@ -269,7 +274,24 @@ describe("ExportCsvAtDateModal loading", () => {
     await renderLoaded();
 
     expect(within(dialog()).getByText("common.no_data")).toBeVisible();
+    expect(within(dialog()).queryByText("table.load_failed_title")).not.toBeInTheDocument();
     expect(downloadButton()).toBeDisabled();
+  });
+
+  it("says when the rows couldn't be loaded and loads them again on a retry", async () => {
+    api.listRows.mockRejectedValueOnce(new Error("Network Error"));
+    const { user } = await renderLoaded();
+
+    expect(within(dialog()).getByText("table.load_failed_title")).toBeVisible();
+    expect(within(dialog()).queryByText("common.no_data")).not.toBeInTheDocument();
+    expect(downloadButton()).toBeDisabled();
+
+    await user.click(within(dialog()).getByRole("button", { name: "table.retry" }));
+
+    expect(await within(dialog()).findByText("commissioning.prices_loaded count=2")).toBeVisible();
+    expect(api.listRows).toHaveBeenCalledTimes(2);
+    expect(within(dialog()).queryByText("table.load_failed_title")).not.toBeInTheDocument();
+    expect(downloadButton()).toBeEnabled();
   });
 
   it("loads another date once it is picked", async () => {

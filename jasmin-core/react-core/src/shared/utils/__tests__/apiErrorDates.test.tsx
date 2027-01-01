@@ -47,13 +47,13 @@ describe("dates in error messages", () => {
     setErrorDateFormatter((isoDate) => dayjs(isoDate).format("DD.MM.YYYY"));
 
     expect(
-      getErrorMessage(exitBeforeTransfer({ transfer_date: "2026-09-01" })),
+      getErrorMessage(exitBeforeTransfer({ transfer_date: "2026-09-01" }), "Default"),
     ).toBe("The exit is before a transfer (01.09.2026).");
   });
 
   it("leaves the date ISO without a formatter", () => {
     expect(
-      getErrorMessage(exitBeforeTransfer({ transfer_date: "2026-09-01" })),
+      getErrorMessage(exitBeforeTransfer({ transfer_date: "2026-09-01" }), "Default"),
     ).toBe("The exit is before a transfer (2026-09-01).");
   });
 
@@ -61,7 +61,7 @@ describe("dates in error messages", () => {
     setErrorDateFormatter((isoDate) => dayjs(isoDate).format("DD.MM.YYYY"));
 
     expect(
-      getErrorMessage(exitBeforeTransfer({ transfer_date: "2026-09" })),
+      getErrorMessage(exitBeforeTransfer({ transfer_date: "2026-09" }), "Default"),
     ).toBe("The exit is before a transfer (2026-09).");
   });
 
@@ -69,12 +69,12 @@ describe("dates in error messages", () => {
     const { unmount } = renderHook(() => useErrorDateFormat());
 
     expect(
-      getErrorMessage(exitBeforeTransfer({ transfer_date: "2026-09-01" })),
+      getErrorMessage(exitBeforeTransfer({ transfer_date: "2026-09-01" }), "Default"),
     ).toBe("The exit is before a transfer (01.09.2026).");
 
     unmount();
     expect(
-      getErrorMessage(exitBeforeTransfer({ transfer_date: "2026-09-01" })),
+      getErrorMessage(exitBeforeTransfer({ transfer_date: "2026-09-01" }), "Default"),
     ).toBe("The exit is before a transfer (2026-09-01).");
   });
 });

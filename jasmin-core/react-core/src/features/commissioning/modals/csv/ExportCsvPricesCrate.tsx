@@ -15,10 +15,11 @@ interface ExportCsvPricesCrateProps {
  * `loadedDate` so nothing is fetched before Load.
  */
 function useCrateRowsAtDate(loadedDate: string | null) {
-  const { data, isLoading } = useCommissioningCrateNetPricesList(
-    {},
-    { query: { enabled: !!loadedDate } },
-  );
+  const { data, isLoading, isLoadingError, refetch } =
+    useCommissioningCrateNetPricesList(
+      {},
+      { query: { enabled: !!loadedDate } },
+    );
   const rows = useMemo(
     () =>
       loadedDate && data
@@ -29,7 +30,12 @@ function useCrateRowsAtDate(loadedDate: string | null) {
         : null,
     [data, loadedDate],
   );
-  return { rows, isLoading };
+  return {
+    rows,
+    isLoading,
+    loadFailed: isLoadingError,
+    refetch: () => void refetch(),
+  };
 }
 
 export default function ExportCsvPricesCrate({

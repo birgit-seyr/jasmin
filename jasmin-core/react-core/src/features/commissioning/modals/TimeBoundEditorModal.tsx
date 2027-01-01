@@ -19,13 +19,21 @@ import type {
   EditableColumnConfig,
   TableRecord,
 } from "@shared/tables/BasicEditableTable/types";
-import { DateRangeStatusLegend, LoadingState } from "@shared/ui";
+import {
+  DateRangeStatusLegend,
+  LoadFailedAlert,
+  LoadingState,
+} from "@shared/ui";
 import { useRoles } from "@shared/auth";
 
 type ListHookResult<T> = {
   data: T[] | undefined;
   isLoading: boolean;
   isFetching: boolean;
+  isError: boolean;
+  /** The load failed and no rows were ever loaded. */
+  isLoadingError: boolean;
+  refetch: () => unknown;
 };
 
 type ListHook<T, P extends Record<string, string>> = (
@@ -133,9 +141,17 @@ export default function TimeBoundEditorModal<T, TCreate = T, TUpdate = TCreate>(
   // ``loading`` uses ``isFetching`` so reopening for a previously-viewed FK
   // (cached under the global staleTime:0) shows a grid refresh spinner while
   // the list refetches, instead of silently swapping the rows.
-  const { data: rawData, isLoading: loading, isFetching } = listHook(listParams, {
+  const {
+    data: rawData,
+    isLoading: loading,
+    isFetching,
+    isError,
+    isLoadingError,
+    refetch,
+  } = listHook(listParams, {
     query: { enabled: open && !!fkValue },
   });
+  const retryLoad = () => void refetch();
 
   const data = useMemo(
     () => (rawData ?? []) as unknown as TableRecord[],
@@ -198,6 +214,8 @@ export default function TimeBoundEditorModal<T, TCreate = T, TUpdate = TCreate>(
     >
       {loading ? (
         <LoadingState />
+      ) : isLoadingError ? (
+        <LoadFailedAlert onRetry={retryLoad} />
       ) : (
         <>
           {intro}
@@ -206,6 +224,8 @@ export default function TimeBoundEditorModal<T, TCreate = T, TUpdate = TCreate>(
             apiFunctions={apiFunctions}
             initialData={data}
             loading={isFetching}
+            loadError={isError}
+            onRetry={retryLoad}
             onSaveSuccess={refetchAfterChange}
             onDeleteSuccess={refetchAfterChange}
             permissions={permissions}

@@ -38,6 +38,16 @@ notice is in `CHANGELOG.md`.
   The first run deletes everything that is past these periods by then. Without
   the step nothing breaks, but the files stay and a changed invoice goes
   unnoticed.
+- A share size's `description` and a station day's `special_instructions` are
+  stored exactly as sent when they hold no `<`: a name such as `Obst & Gemüse`
+  stays that way, where v2026.12.31 turns it into `Obst &amp; Gemüse`. A sync
+  that finds its sizes by their description needs no change for such names.
+  Update straight to this release and skip v2026.12.31: its migration
+  `commissioning.0060` rewrites the names already stored, and the sync then no
+  longer finds those sizes. If v2026.12.31 has already been migrated, set the
+  affected descriptions back to the host's names in a shell before the next
+  sync. A text with a `<` is still cleaned and respelled as described under
+  v2026.12.31, so a size's name must not contain one.
 
 ## v2026.12.31
 
@@ -100,3 +110,17 @@ notice is in `CHANGELOG.md`.
   (`nulls_distinct=False`), which only 15 and later enforce: on 14 Django only
   warns and leaves them out, and two requests at once can then store a stock
   balance twice. jasmin's own CI and stack run 18.
+
+## v2026.12.16
+
+- Migrations `commissioning.0049` and `commissioning.0050` stop where two
+  active rows of a tenant carry the same name, upper and lower case ignored: two
+  articles that also share `default_movement_unit` and `is_purchased`, or two
+  crates, two storages or two plots. Deactivate or rename one of them before
+  updating. `CHANGELOG.md` has the two queries that find them, under this
+  release's "Before or after deploying".
+- Where a share size is composed of others, run
+  `manage.py recompute_virtual_size_shares` once after migrating, at a quiet
+  time and not while an import runs. It corrects harvest and stock from last
+  week on, where such a size could be counted twice. Without the step those
+  amounts stay as they are.

@@ -15,7 +15,7 @@
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -451,6 +451,52 @@ describe("ExportCsvAllArticles loading", () => {
 
     expect(within(dialog()).getByText("common.no_data")).toBeVisible();
     expect(downloadButton()).toBeDisabled();
+  });
+
+  it.each([
+    { list: "crate prices", request: api.listCratePrices },
+    { list: "articles", request: api.listArticles },
+  ])("offers no file without the $list, and loads them again on a retry", async ({ request }) => {
+    request.mockRejectedValueOnce(new Error("Network Error"));
+    const { user } = await renderLoaded();
+
+    expect(within(dialog()).getByText("table.load_failed_title")).toBeVisible();
+    expect(within(dialog()).queryByText(/commissioning\.articles_loaded/)).not.toBeInTheDocument();
+    expect(downloadButton()).toBeDisabled();
+
+    await user.click(within(dialog()).getByRole("button", { name: "table.retry" }));
+
+    expect(await within(dialog()).findByText("commissioning.articles_loaded count=6")).toBeVisible();
+    expect(within(dialog()).queryByText("table.load_failed_title")).not.toBeInTheDocument();
+    expect(downloadButton()).toBeEnabled();
+  });
+
+  it("keeps the loaded rows when a later refetch of one list fails", async () => {
+    await renderLoaded();
+    api.listCratePrices.mockRejectedValueOnce(new Error("Network Error"));
+
+    await act(async () => {
+      await queryClient.refetchQueries({ queryKey: ["/api/commissioning/crate_net_prices/"] });
+      // The query tells the dialog of the failure a timer tick later.
+      await flushMicrotasks();
+    });
+
+    expect(api.listCratePrices).toHaveBeenCalledTimes(2);
+    expect(within(dialog()).getByText("commissioning.articles_loaded count=6")).toBeVisible();
+    expect(within(dialog()).queryByText("table.load_failed_title")).not.toBeInTheDocument();
+    expect(downloadButton()).toBeEnabled();
+  });
+
+  it("says nothing of an earlier failure when it is reopened", async () => {
+    api.listCratePrices.mockRejectedValueOnce(new Error("Network Error"));
+    const { user } = await renderLoaded();
+    expect(within(dialog()).getByText("table.load_failed_title")).toBeVisible();
+
+    await user.click(within(dialog()).getByRole("button", { name: "common.cancel" }));
+    await waitFor(() => expect(queryDialog()).not.toBeInTheDocument());
+    await openExport(user);
+
+    expect(within(dialog()).queryByText("table.load_failed_title")).not.toBeInTheDocument();
   });
 
   it("settles after loading instead of re-rendering in a loop", async () => {

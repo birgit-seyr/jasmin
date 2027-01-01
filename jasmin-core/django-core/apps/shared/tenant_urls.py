@@ -3,7 +3,8 @@
 Every tenant-facing email flow (invitations, password reset, GDPR deletion,
 member notifications) needs two things off the current tenant: the base URL of
 its React frontend (to build accept/reset/review links) and its human-readable
-name (for the email greeting/footer). Both derive from ``connection.tenant``.
+name (for the email greeting/footer). Both resolve in a request as well as
+under ``schema_context``.
 
 This module is the single public home for both, in the always-shared layer,
 so any app — including ``apps.commissioning`` under the one-way isolation
@@ -12,8 +13,27 @@ rule — can import them.
 
 from __future__ import annotations
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from urllib.parse import urlsplit
+
+if TYPE_CHECKING:
+    from apps.shared.tenants.models import Tenant
+
+
+def current_tenant() -> Tenant | None:
+    """The tenant the connection is on, or None when its schema has none.
+
+    A request carries the tenant itself. Under ``schema_context`` — Huey
+    tasks, management commands — the connection holds a ``FakeTenant`` with
+    only the schema name, so the tenant is looked up by it.
+    """
+    from apps.shared.tenants.models import Tenant
+    from core.tenant_db import connection
+
+    tenant = connection.tenant
+    if isinstance(tenant, Tenant):
+        return tenant
+    return Tenant.objects.filter(schema_name=connection.schema_name).first()
 
 
 def frontend_base_url(tenant: Any = None) -> str:
@@ -74,6 +94,5 @@ def _primary_domain(tenant: Any) -> str | None:
 
 def tenant_name() -> str:
     """Human-readable name of the current tenant, or ``""`` when unresolved."""
-    from core.tenant_db import connection
-
-    return getattr(connection.tenant, "name", "")
+    tenant = current_tenant()
+    return "" if tenant is None else tenant.name

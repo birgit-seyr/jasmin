@@ -322,13 +322,10 @@ function editingRow(): HTMLElement {
   return row;
 }
 
-const bodyRows = () =>
-  Array.from(document.querySelectorAll<HTMLElement>(".ant-table-tbody > tr.ant-table-row"));
+const bodyRows = () => Array.from(document.querySelectorAll<HTMLElement>(".ant-table-tbody > tr.ant-table-row"));
 
 const columnTitles = () =>
-  Array.from(document.querySelectorAll<HTMLElement>(".ant-table-thead > tr > th")).map(
-    (th) => th.textContent?.trim() ?? "",
-  );
+  Array.from(document.querySelectorAll(".ant-table-thead > tr > th")).map((th) => th.textContent?.trim() ?? "");
 
 function cellOf(row: HTMLElement, columnTitle: string): HTMLElement {
   const index = columnTitles().indexOf(columnTitle);
@@ -338,14 +335,11 @@ function cellOf(row: HTMLElement, columnTitle: string): HTMLElement {
 }
 
 /** The read-only checkbox a row shows for one of its flags. */
-const flag = (row: HTMLElement, columnTitle: string) =>
-  within(cellOf(row, columnTitle)).getByRole("checkbox");
+const flag = (row: HTMLElement, columnTitle: string) => within(cellOf(row, columnTitle)).getByRole("checkbox");
 
-const rowButton = (text: string, name: string) =>
-  within(rowOf(text)).getByRole("button", { name });
+const rowButton = (text: string, name: string) => within(rowOf(text)).getByRole("button", { name });
 const ordersLink = (company: string) => within(rowOf(company)).getByRole("link", { name: "resellers.go_to_orders" });
-const statusButton = (company: string) =>
-  within(cellOf(rowOf(company), "members.user_status")).getByRole("button");
+const statusButton = (company: string) => within(cellOf(rowOf(company), "members.user_status")).getByRole("button");
 const addButton = () => screen.queryByRole("button", { name: /table\.add_record/ });
 // AntD's Spin turns itself off in an effect, a render after the rows arrive,
 // so a test waits for it to go.
@@ -426,14 +420,20 @@ describe("ListResellers loading and layout", () => {
     expect(addButton()).toBeEnabled();
   });
 
-  it("keeps the page usable when the resellers fail to load", async () => {
-    api.listResellers.mockRejectedValue(axiosError(500, { message: "Boom" }));
-    renderPage();
+  it("says when the resellers fail to load, stays usable and loads them on a retry", async () => {
+    api.listResellers.mockRejectedValueOnce(axiosError(500, { message: "Boom" }));
+    const { user } = renderPage();
 
+    expect(await screen.findByText("table.load_failed_title")).toBeInTheDocument();
     await waitFor(() => expect(spinner()).not.toBeInTheDocument());
     expect(bodyRows()).toHaveLength(0);
     expect(pageTitle()).toBeInTheDocument();
     expect(addButton()).toBeEnabled();
+
+    await user.click(screen.getByRole("button", { name: "table.retry" }));
+
+    expect(await screen.findByText("Hofladen Gruber")).toBeInTheDocument();
+    expect(screen.queryByText("table.load_failed_title")).not.toBeInTheDocument();
   });
 
   it("settles after mounting instead of re-rendering in a loop", async () => {

@@ -7,12 +7,31 @@ vi.mock("@shared/utils/apiError", () => ({
 }));
 
 import type { TFunction } from "i18next";
+import { createElement } from "react";
 import { describeSaveFailure } from "../saveFailure";
 import type { EditableColumnConfig } from "../types";
 
 const columns: EditableColumnConfig[] = [
   { title: "Article", dataIndex: "share_article", inputType: "select" },
   { title: "Amount", dataIndex: "amount", inputType: "positive_decimal2" },
+];
+
+/** Price columns in a group, as the article prices have them. */
+const groupedColumns: EditableColumnConfig[] = [
+  { title: "Valid from", dataIndex: "valid_from", inputType: "date" },
+  {
+    title: "For resellers",
+    dataIndex: "for_resellers",
+    children: [
+      {
+        title: createElement("span", null, "€/kg\nfrom 1 PU"),
+        dataIndex: "net_price_for_orders_kg_1",
+        inputType: "positive_decimal2",
+      },
+      { title: "", dataIndex: "untitled", inputType: "text" },
+    ],
+  },
+  { title: "Note", dataIndex: "note", inputType: "text" },
 ];
 
 const refusal = (data: Record<string, unknown>) => ({
@@ -80,6 +99,33 @@ describe("describeSaveFailure", () => {
 
     expect(failure.message).toBe("Amount: Too big.");
     expect(failure.fieldErrors).toEqual({ amount: "Too big." });
+  });
+
+  it.each([
+    ["inside a group by its own title", "net_price_for_orders_kg_1", "€/kg\nfrom 1 PU"],
+    ["before the group", "valid_from", "Valid from"],
+    ["after the group", "note", "Note"],
+    ["without a title by the field's name", "untitled", "untitled"],
+    ["the table doesn't have by the field's name", "tax_rate", "tax_rate"],
+  ])("names a refused column %s", (_label, field, title) => {
+    const failure = describeSaveFailure(
+      refusal({ code: "validation_error", message: "Too big.", details: { [field]: ["Too big."] } }),
+      groupedColumns,
+      messages,
+    );
+
+    expect(failure.message).toBe(`${title}: Too big.`);
+    expect(failure.fieldErrors).toEqual({ [field]: "Too big." });
+  });
+
+  it("names a required field left empty inside a group", () => {
+    const failure = describeSaveFailure(
+      formRefusal([{ name: ["net_price_for_orders_kg_1"], errors: ["*"] }]),
+      groupedColumns,
+      messages,
+    );
+
+    expect(failure.message).toBe("Required field not filled in: €/kg\nfrom 1 PU");
   });
 
   it.each([

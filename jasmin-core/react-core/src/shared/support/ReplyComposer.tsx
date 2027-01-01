@@ -29,7 +29,7 @@ export default function ReplyComposer({ ticketId }: { ticketId: string }) {
         setBody("");
         notify.success(t("support.thread.reply_sent"));
       },
-      onError: (err) => notify.error(getErrorMessage(err)),
+      onError: (err) => notify.error(getErrorMessage(err, t("common.action_failed"))),
     },
   });
 

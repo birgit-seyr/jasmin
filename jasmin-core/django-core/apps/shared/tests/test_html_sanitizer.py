@@ -115,6 +115,34 @@ def test_cleaning_a_cleaned_rich_text_changes_nothing():
     assert sanitize_rich_text(cleaned) == cleaned
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Obst & Gemüse",
+        "Für > 3 Personen",
+        "Obst\xa0und Gemüse",
+        "Obst &amp; Gemüse & Brot",
+        "&lt;script&gt;alert(1)&lt;/script&gt; & mehr",
+    ],
+)
+def test_a_plain_text_stays_as_sent(text):
+    assert sanitize_rich_text(text) == text
+
+
+@pytest.mark.parametrize(
+    ("text", "cleaned"),
+    [
+        (
+            "<p>Obst & Gemüse</p><script>alert(1)</script>",
+            "<p>Obst &amp; Gemüse</p>",
+        ),
+        ("Obst & Gemüse, < 3 kg", "Obst &amp; Gemüse, &lt; 3 kg"),
+    ],
+)
+def test_a_text_with_an_opening_bracket_is_cleaned(text, cleaned):
+    assert sanitize_rich_text(text) == cleaned
+
+
 @pytest.mark.parametrize("sanitize", [sanitize_rich_text, sanitize_email_html])
 @pytest.mark.parametrize("href", ["tel:+49301234567", "sms:+49301234567"])
 def test_a_phone_link_is_kept(sanitize, href):

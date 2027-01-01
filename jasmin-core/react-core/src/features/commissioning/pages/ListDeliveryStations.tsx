@@ -174,6 +174,8 @@ export default function ListDeliveryStations() {
         savedRowLeavesList={list.savedRowLeavesList}
         uniqueCheckRows={list.data}
         loading={list.isLoading}
+        loadError={list.loadError}
+        onRetry={list.invalidate}
         onSaveSuccess={list.onSaveSuccess}
         onDeleteSuccess={list.onDeleteSuccess}
         customEdit={list.customEdit}
