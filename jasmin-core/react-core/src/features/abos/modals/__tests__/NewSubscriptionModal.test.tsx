@@ -463,6 +463,27 @@ describe("NewSubscriptionModal — solidarity price gating", () => {
   });
 });
 
+describe("NewSubscriptionModal — the only payment cycle", () => {
+  it("is filled in again for a share picked after going back", async () => {
+    rolesMock.mockReturnValue({ isMemberOnly: false });
+    getSettingMock.mockImplementation((_k: string, fb?: unknown) => fb);
+
+    renderModal();
+    selectVariation();
+    fireEvent.click(screen.getByRole("button", { name: "common.back" }));
+    selectVariation();
+    fillRequiredFields("12");
+    fireEvent.mouseDown(screen.getByText("delivery.select_station"));
+    fireEvent.click(await screen.findByText("Station A"));
+    fireEvent.click(screen.getByText("common.save"));
+
+    await waitFor(() => expect(abosCreateMock).toHaveBeenCalledTimes(1));
+    expect(abosCreateMock).toHaveBeenCalledWith(
+      expect.objectContaining({ payment_cycle: "cycle-1" }),
+    );
+  });
+});
+
 describe("NewSubscriptionModal — quantity", () => {
   it("takes a whole number of shares", () => {
     rolesMock.mockReturnValue({ isMemberOnly: false });

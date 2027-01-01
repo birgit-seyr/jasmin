@@ -25,10 +25,13 @@ const { downloadBlob, exportBundle, notify } = vi.hoisted(() => ({
 
 vi.mock("@shared/api/generated/gdpr/gdpr", () => ({
   gdprMyDataExportRetrieve: () => exportBundle(),
-  useGdprMyDeletionStatusRetrieve: () => ({ data: undefined }),
+  useGdprMyDeletionStatusRetrieve: () => ({ data: deletion.status }),
 }));
 vi.mock("@shared/utils", () => ({ downloadBlob, notify }));
 const roles = vi.hoisted(() => ({ hasMemberRole: false }));
+const deletion = vi.hoisted(() => ({
+  status: undefined as { state: string } | undefined,
+}));
 vi.mock("@shared/auth/useRoles", () => ({
   useRoles: () => ({
     hasMemberRole: roles.hasMemberRole,
@@ -60,6 +63,7 @@ function renderTab(onLeave?: () => void) {
 
 beforeEach(() => {
   roles.hasMemberRole = false;
+  deletion.status = undefined;
 });
 
 describe("MyDataTab member section", () => {
@@ -71,6 +75,20 @@ describe("MyDataTab member section", () => {
     await userEvent.click(screen.getByRole("button", { name: "follow-link" }));
 
     expect(onLeave).toHaveBeenCalledOnce();
+  });
+});
+
+describe("MyDataTab deletion request", () => {
+  it.each([
+    ["pending_email", true],
+    ["rejected", true],
+    ["pending_admin", false],
+  ])("in state %s can be made again: %s", (state, enabled) => {
+    deletion.status = { state };
+    renderTab();
+
+    const button = screen.getByRole("button", { name: /gdpr.request_deletion/ });
+    expect((button as HTMLButtonElement).disabled).toBe(!enabled);
   });
 });
 

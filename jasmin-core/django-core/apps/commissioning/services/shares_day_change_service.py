@@ -22,13 +22,13 @@ from __future__ import annotations
 from typing import Any
 
 from django.db import transaction
+from django.db.models import QuerySet
 from django.utils import timezone
 from isoweek import Week
 
 from ..errors import PastWeekError
-from ..models import (
-    Share,
-)
+from ..models import Share, ShareDelivery
+from .subscription_deliveries import lock_before_delivery_change
 
 # Fields that may be updated via this service.
 SHARE_DAY_FIELDS: tuple[str, ...] = (
@@ -100,20 +100,28 @@ class SharesDayChangeService:
                 value = data[field]
                 cleaned[field] = None if value in ("undefined", None) else value
 
+        matching_shares = SharesDayChangeService._matching_shares(
+            year, delivery_week, day_number
+        )
+
+        # A changed delivery weekday re-plans the charges of every subscription
+        # with a delivery that week (below).
+        if "changed_day_number" in cleaned:
+            lock_before_delivery_change(
+                ShareDelivery.objects.filter(
+                    share__in=matching_shares, subscription__isnull=False
+                ).values_list("subscription_id", flat=True)
+            )
+
         # ── Lock & fetch shares ──
         # Lock in deterministic (id) order so a concurrent day-change can't
         # AB/BA-deadlock against an id-ordered recompute (share_content_service)
         # on an overlapping Share set.
-        shares_qs = (
-            Share.objects.select_for_update()
-            .filter(year=year, delivery_week=delivery_week)
+        shares = list(
+            matching_shares.select_for_update()
             .select_related("delivery_day")
             .order_by("id")
         )
-        if day_number is not None:
-            shares_qs = shares_qs.filter(delivery_day__day_number=int(day_number))
-
-        shares = list(shares_qs)
         if not shares:
             return {
                 "updated_share_ids": [],
@@ -160,8 +168,6 @@ class SharesDayChangeService:
         if "changed_day_number" in changed_fields:
             from apps.shared.subscription_hooks import notify_subscription_changed
 
-            from ..models import ShareDelivery
-
             subscriptions = {
                 sd.subscription
                 for sd in ShareDelivery.objects.filter(share__in=shares).select_related(
@@ -181,6 +187,15 @@ class SharesDayChangeService:
     # ------------------------------------------------------------------
     # Private helpers
     # ------------------------------------------------------------------
+
+    @staticmethod
+    def _matching_shares(
+        year: int, delivery_week: int, day_number: int | None
+    ) -> QuerySet[Share]:
+        shares = Share.objects.filter(year=year, delivery_week=delivery_week)
+        if day_number is None:
+            return shares
+        return shares.filter(delivery_day__day_number=int(day_number))
 
     @staticmethod
     def _recompute_for_shares(shares: list[Share]) -> list[Any]:

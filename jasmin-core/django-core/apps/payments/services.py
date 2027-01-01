@@ -25,6 +25,9 @@ from apps.commissioning.models import (
 )
 from apps.commissioning.models.choices import PaymentCycleOptions
 from apps.commissioning.services.consent_service import ConsentService
+from apps.commissioning.services.subscription_deliveries import (
+    lock_before_delivery_change,
+)
 from apps.commissioning.services.subscription_term import effective_term_end
 from apps.commissioning.utils.iso_week_utils import share_delivery_date
 from apps.shared.iban_validator import normalized_iban
@@ -179,66 +182,62 @@ class ChargeScheduleService:
 
     @staticmethod
     @transaction.atomic
-    def regenerate_for_subscription(
-        subscription: Subscription,
-        deliveries: list[ShareDelivery] | None = None,
-        *,
-        tenant: Tenant | None = None,
-        billing: _BillingConfig | None = None,
-    ) -> int:
+    def regenerate_for_subscription(subscription: Subscription) -> int:
         """Regenerate PLANNED rows for a single subscription.
 
         Idempotent: existing PLANNED rows are updated/deleted as needed;
         ISSUED / PAID / FAILED / WAIVED rows are NEVER touched.
 
-        ``deliveries`` lets the bulk ``regenerate_all`` path pass this
-        subscription's ShareDeliveries (pre-fetched in one query for the whole
-        set) so it doesn't run a ``filter(subscription=...)`` per row. When
-        ``None`` (standalone call), they're fetched here.
-
-        ``tenant`` / ``billing`` are run-invariant: the bulk ``regenerate_all``
-        path resolves them ONCE and passes them in, so this method doesn't
-        re-query the tenant + settings tables once per subscription. When
-        ``None`` (standalone call), they're resolved here.
-
         Returns the count of PLANNED rows after the operation.
         """
         # A waiting-list subscription must NOT get a billable ledger — it
-        # is not yet a committed membership and must never enter a SEPA run. The
-        # bulk regenerate_all path filters these out (on_waiting_list=False); the
-        # single-subscription confirm/materialize path reaches here directly, so
-        # apply the same exclusion in ONE place (the billing service) rather than
-        # at every notify_subscription_changed call site.
-        if subscription.on_waiting_list:
+        # is not yet a committed membership and must never enter a SEPA run.
+        # Excluded here rather than at every notify_subscription_changed call
+        # site.
+        locked = ChargeScheduleService._read_locked(
+            Subscription.objects.filter(on_waiting_list=False), subscription.pk
+        )
+        if locked is None:
             logger.info(
                 "subscription %s is on the waiting list; skipping billing",
                 subscription.pk,
             )
             return 0
+        tenant = _current_tenant()
+        return ChargeScheduleService._replan(
+            locked, tenant, _BillingConfig.for_tenant(tenant)
+        )
+
+    @staticmethod
+    def _read_locked(
+        subscriptions: QuerySet[Subscription], subscription_id: str
+    ) -> Subscription | None:
+        """Lock the subscription, then read it: None if it isn't (or, after the
+        wait for the lock, is no longer) one of ``subscriptions``.
+
+        The lock makes two re-plans of one subscription take turns, also one
+        without any charge yet, and the deliveries are read under it: a change
+        to them holds it until it commits.
+        """
+        lock_before_delivery_change([subscription_id])
+        return (
+            subscriptions.filter(pk=subscription_id)
+            # The member, the size's label and the cycle are read per period.
+            .select_related("member", "share_type_variation", "payment_cycle")
+            .first()
+        )
+
+    @staticmethod
+    def _replan(
+        subscription: Subscription, tenant: Tenant, billing: _BillingConfig
+    ) -> int:
+        """``regenerate_for_subscription`` for a subscription just read by
+        ``_read_locked``, in the same transaction."""
         valid_until = subscription.valid_until or (
             subscription.valid_from + relativedelta(years=1)
         )
         if valid_until < subscription.valid_from:
             return 0
-
-        # Standalone entrypoint (the notify_subscription_changed handler hands us
-        # an un-prefetched Subscription; the bulk regenerate_all path already
-        # select_relates this chain and passes both ``tenant`` and
-        # ``deliveries``). Re-load the chain once here so the per-period
-        # ``subscription.share_type_variation`` deref in _description, the
-        # ``subscription.member`` deref, and ``payment_cycle`` don't each
-        # fire a lazy query (≈1 query replaces ~1-per-period + 2).
-        if tenant is None and deliveries is None:
-            subscription = Subscription.objects.select_related(
-                "member",
-                "share_type_variation",
-                "payment_cycle",
-            ).get(pk=subscription.pk)
-
-        if tenant is None:
-            tenant = _current_tenant()
-        if billing is None:
-            billing = _BillingConfig.for_tenant(tenant)
         cycle_choice = subscription.payment_cycle.choice
         # The charges stop at the effective end, never past ``valid_until``: the
         # member exit's force-end stamps ``cancelled_effective_at`` and keeps
@@ -278,7 +277,7 @@ class ChargeScheduleService:
         ]
 
         delivery_dates = ChargeScheduleService._billable_delivery_dates(
-            subscription, deliveries, term_end, billing
+            subscription, term_end, billing
         )
 
         # SMOOTHED splits only the REMAINING total over the unlocked periods; the
@@ -436,22 +435,19 @@ class ChargeScheduleService:
     @staticmethod
     def _billable_delivery_dates(
         subscription: Subscription,
-        deliveries: list[ShareDelivery] | None,
         term_end: date,
         billing: _BillingConfig,
     ) -> list[date]:
         """Resolve the billable delivery dates for this subscription's term.
 
-        Pre-fetches deliveries when the bulk path didn't supply them, applies
-        the joker + opt-in filters, then clamps to ``[valid_from, term_end]``.
+        Applies the joker + opt-in filters, then clamps to
+        ``[valid_from, term_end]``.
         """
-        # Pre-fetch all relevant deliveries once (the bulk path supplies them).
-        if deliveries is None:
-            deliveries = list(
-                ShareDelivery.objects.filter(
-                    subscription=subscription,
-                ).select_related("share__share_type_variation")
+        deliveries = list(
+            ShareDelivery.objects.filter(subscription=subscription).select_related(
+                "share__share_type_variation", "share__delivery_day"
             )
+        )
         if not billing.bills_joker_deliveries:
             deliveries = [d for d in deliveries if not d.joker_taken]
         # On-off variations: only opted-in deliveries are billable. One rule,
@@ -644,53 +640,35 @@ class ChargeScheduleService:
 
     # ------------------------------------------------------------------ #
     @classmethod
-    @transaction.atomic
     def regenerate_all(cls) -> dict[str, int]:
-        subscriptions = list(
-            # Only BILLABLE subscriptions get a ledger. ``admin_confirmed=True``
-            # excludes both unconfirmed and admin-rejected subs (reject clears
-            # the flag); ``on_waiting_list=False`` excludes waiting-list subs.
-            # Without this, never-confirmed / rejected / waiting-list subs would
-            # get PLANNED ChargeSchedule rows (zero-amount under EXACT), polluting
-            # the ledger and the SEPA run.
-            Subscription.objects.filter(
-                admin_confirmed=True, on_waiting_list=False
-            ).select_related(
-                "member",
-                # ``_description`` reads subscription.share_type_variation;
-                # without this it fires one extra query per subscription.
-                "share_type_variation",
-                "payment_cycle",
-            )
+        """Re-plan every billable subscription, each in a transaction of its own.
+
+        So no other change waits for the whole run. An error stops it and leaves
+        the subscriptions before it re-planned; running it again is safe. A
+        billing run created meanwhile takes the charges of the subscriptions
+        still to come as they stand. Don't call it inside a transaction.
+        """
+        # Only BILLABLE subscriptions get a ledger. ``admin_confirmed=True``
+        # excludes both unconfirmed and admin-rejected subs (reject clears
+        # the flag); ``on_waiting_list=False`` excludes waiting-list subs.
+        # Without this, never-confirmed / rejected / waiting-list subs would
+        # get PLANNED ChargeSchedule rows (zero-amount under EXACT), polluting
+        # the ledger and the SEPA run.
+        billable = Subscription.objects.filter(
+            admin_confirmed=True, on_waiting_list=False
         )
-        # Tenant + billing config are invariant across the whole run —
-        # resolve them ONCE and pass down, so regenerate_for_subscription
-        # doesn't re-query the tenant + settings tables per subscription.
         tenant = _current_tenant()
         billing = _BillingConfig.for_tenant(tenant)
-        # Batch every subscription's ShareDeliveries into one query instead of a
-        # ``filter(subscription=...)`` per subscription inside the loop.
-        deliveries_by_subscription: dict[str, list[ShareDelivery]] = {}
-        subscription_ids = [subscription.pk for subscription in subscriptions]
-        if subscription_ids:
-            for delivery in ShareDelivery.objects.filter(
-                subscription_id__in=subscription_ids
-            ).select_related("share__share_type_variation"):
-                deliveries_by_subscription.setdefault(
-                    delivery.subscription_id, []
-                ).append(delivery)
 
-        created_per_subscription: dict[str, int] = {}
-        for subscription in subscriptions:
-            created_per_subscription[str(subscription.pk)] = (
-                cls.regenerate_for_subscription(
-                    subscription,
-                    deliveries=deliveries_by_subscription.get(subscription.pk, []),
-                    tenant=tenant,
-                    billing=billing,
-                )
-            )
-        return created_per_subscription
+        planned_per_subscription: dict[str, int] = {}
+        for pk in list(billable.order_by("pk").values_list("pk", flat=True)):
+            with transaction.atomic():
+                subscription = cls._read_locked(billable, pk)
+                if subscription is not None:
+                    planned_per_subscription[str(pk)] = cls._replan(
+                        subscription, tenant, billing
+                    )
+        return planned_per_subscription
 
 
 # --------------------------------------------------------------------------- #
@@ -1041,10 +1019,10 @@ class BillingRunService:
         """Lock the ``due`` charges, refusing while a re-plan holds any of them.
 
         ``skip_locked`` passes over the rows a re-plan holds instead of waiting
-        for it (``regenerate_all`` holds every subscription's rows until it
-        commits). ``of=("self",)`` locks only the ChargeSchedule rows, so a
-        locked member or billing-profile row can't make us skip an
-        otherwise-free charge.
+        for it (a pause edit or a member exit holds the rows of several
+        subscriptions until it commits). ``of=("self",)`` locks only the
+        ChargeSchedule rows, so a locked member or billing-profile row can't
+        make us skip an otherwise-free charge.
         """
         locked = list(
             due.select_related("member", "member__billing_profile").select_for_update(

@@ -81,7 +81,24 @@ vi.mock("@shared/selectors", () => ({
       </button>
     </>
   ),
-  MemberSelector: () => null,
+  MemberSelector: ({
+    setSelectedMember,
+    include_null_option,
+  }: {
+    setSelectedMember: (member: string | null) => void;
+    include_null_option?: boolean;
+  }) => (
+    <>
+      <button type="button" onClick={() => setSelectedMember("m-1")}>
+        pick member
+      </button>
+      {include_null_option && (
+        <button type="button" onClick={() => setSelectedMember(null)}>
+          all members
+        </button>
+      )}
+    </>
+  ),
 }));
 
 vi.mock("@features/commissioning/selectors", () => ({
@@ -168,6 +185,20 @@ describe("ShareDeliveries", () => {
     fireEvent.click(screen.getByRole("button", { name: "all weeks" }));
 
     expect(listCalls.at(-1)).toEqual({ year: 2026 });
+  });
+
+  it("goes back from one member to all of them", () => {
+    renderPage();
+
+    fireEvent.click(screen.getByRole("button", { name: "pick member" }));
+    expect(listCalls.at(-1)).toEqual({
+      year: 2026,
+      delivery_week: 25,
+      member: "m-1",
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "all members" }));
+    expect(listCalls.at(-1)).toEqual({ year: 2026, delivery_week: 25 });
   });
 
   it("tells the table about a failed load and loads again on retry", () => {

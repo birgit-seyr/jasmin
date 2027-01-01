@@ -10,7 +10,8 @@ from django.urls import reverse
 from django.utils import timezone
 from rest_framework import status
 
-from apps.commissioning.models import OrdersDeliveryDay
+from apps.commissioning.models import OrdersDeliveryDay, PaymentCycle
+from apps.commissioning.models.choices import PaymentCycleOptions
 from apps.commissioning.tests.factories import (
     DeliveryStationDayFactory,
     OrdersDeliveryDayFactory,
@@ -143,6 +144,29 @@ class TestSharesDeliveryDayViewSet:
         url = reverse("share_delivery_day-detail", kwargs={"pk": day.pk})
         resp = api_client.patch(url, {"number_of_tours": 2}, format="json")
         assert resp.status_code == status.HTTP_200_OK
+
+    def test_the_weekday_of_a_day_in_use_is_fixed(self, api_client, tenant):
+        day = self._in_use_day(number_of_tours=1, day_number=1)
+        url = reverse("share_delivery_day-detail", kwargs={"pk": day.pk})
+
+        refused = api_client.patch(url, {"day_number": 3}, format="json")
+        unchanged = api_client.patch(
+            url, {"day_number": 1, "number_of_tours": 2}, format="json"
+        )
+
+        assert refused.status_code == status.HTTP_409_CONFLICT
+        assert refused.data["code"] == "shares_delivery_day.weekday_locked"
+        assert unchanged.status_code == status.HTTP_200_OK
+
+    def test_an_unused_day_can_move_to_another_weekday(self, api_client, tenant):
+        day = SharesDeliveryDayFactory(day_number=2)
+        DeliveryStationDayFactory(delivery_day=day)
+        url = reverse("share_delivery_day-detail", kwargs={"pk": day.pk})
+
+        resp = api_client.patch(url, {"day_number": 3}, format="json")
+
+        assert resp.status_code == status.HTTP_200_OK
+        assert resp.data["day_number"] == 3
 
     def test_get_delivery_stations_false_omits_the_stations(self, api_client, tenant):
         """Prefetch flag, not a filter: an explicit false must leave the
@@ -484,3 +508,35 @@ class TestPaymentCycleViewSet:
         resp = api_client.get(self.URL, {"is_active": "true"})
         for pc in resp.data:
             assert pc["is_active"] is True
+
+    def _patch_choice(self, api_client, cycle):
+        """Change ``cycle`` to an interval no other cycle has."""
+        other = next(
+            choice for choice in PaymentCycleOptions.values if choice != cycle.choice
+        )
+        PaymentCycle.objects.filter(choice=other).delete()
+        return api_client.patch(
+            reverse("payment_cycle-detail", args=[cycle.pk]),
+            {"choice": other},
+            format="json",
+        )
+
+    def test_the_interval_subscriptions_are_billed_by_is_fixed(
+        self, api_client, tenant
+    ):
+        cycle = SubscriptionFactory().payment_cycle
+
+        refused = self._patch_choice(api_client, cycle)
+        switched_off = api_client.patch(
+            reverse("payment_cycle-detail", args=[cycle.pk]),
+            {"choice": cycle.choice, "is_active": False},
+            format="json",
+        )
+
+        assert refused.status_code == status.HTTP_409_CONFLICT
+        assert refused.data["code"] == "payment_cycle.choice_locked"
+        assert switched_off.status_code == status.HTTP_200_OK
+
+    def test_the_interval_of_an_unused_cycle_can_change(self, api_client, tenant):
+        resp = self._patch_choice(api_client, PaymentCycleFactory())
+        assert resp.status_code == status.HTTP_200_OK

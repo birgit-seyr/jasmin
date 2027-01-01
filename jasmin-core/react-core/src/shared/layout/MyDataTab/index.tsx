@@ -228,7 +228,7 @@ function AdvancedRightsFooter({
           danger
           icon={<DeleteIcon />}
           onClick={onRequestDeletion}
-          disabled={isStaff}
+          disabled={isStaff || status?.state === "pending_admin"}
         >
           {t("gdpr.request_deletion")}
         </Button>

@@ -1,4 +1,4 @@
-Hello{% if first_name %} {{ first_name }}{% endif %},
+Hello,
 
 Thanks for your interest in {{ tenant_name }}.
 

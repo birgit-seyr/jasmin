@@ -46,6 +46,7 @@ from ..serializers.shares_serializer import DeliveryExceptionGapSerializer
 from ..services import PackingListBoxesMatrixService, ShareDeliveryService
 from ..services.delivery_day_windows import refuse_delivery_outside_windows
 from ..services.share_delivery_service import JokerScope
+from ..services.subscription_deliveries import lock_before_delivery_change
 from ..utils.iso_week_utils import week_day_to_date
 from ..utils.query_params import validate_query_params
 from ..utils.size_label import size_label_expression
@@ -56,7 +57,8 @@ class _ShareDeliveryWriteChoreographyMixin:
     """Shared write choreography for the ShareDelivery-editing viewsets.
 
     Every write on a ShareDelivery runs the same sequence inside one
-    transaction: capacity guard (create/move only) -> write ->
+    transaction: lock the subscription (``lock_before_delivery_change``) ->
+    capacity guard (create/move only) -> write ->
     ``notify_subscription_changed`` (payments re-plans the charge schedule)
     -> ``recompute_shares`` (planning rebuild).
     ``perform_create``/``perform_destroy`` are identical
@@ -69,7 +71,9 @@ class _ShareDeliveryWriteChoreographyMixin:
     def perform_create(self, serializer):
         from ..services.recompute import recompute_shares
 
+        subscription = serializer.validated_data.get("subscription")
         with transaction.atomic():
+            lock_before_delivery_change([subscription.pk if subscription else None])
             self._assert_new_delivery_fits(serializer)
             instance = serializer.save()
             # Adding a delivery changes the billable set — without the notify
@@ -88,6 +92,7 @@ class _ShareDeliveryWriteChoreographyMixin:
         # subscription row survives and still needs its charges re-planned.
         subscription = instance.subscription
         with transaction.atomic():
+            lock_before_delivery_change([instance.subscription_id])
             instance.delete()
             if subscription is not None:
                 notify_subscription_changed(subscription)
@@ -589,6 +594,8 @@ class ShareDeliveryViewSet(
         apply_to_future = serializer.validated_data.get("apply_to_future", False)
 
         with transaction.atomic():
+            lock_before_delivery_change([instance.subscription_id])
+
             # The delivery's ORIGINAL Share, captured before any re-point: the
             # apply-to-future scan finds the member's other deliveries on its
             # weekday, and it is always recomputed, having lost this delivery.
@@ -627,14 +634,13 @@ class ShareDeliveryViewSet(
             instance = serializer.save()
             affected_share_ids.add(instance.share_id)
 
-            self._notify_subscription_changed_for(instance)
-
-            if not apply_to_future or instance.subscription_id is None:
-                recompute_shares(affected_share_ids)
-                return
-
             new_delivery_station_day = instance.delivery_station_day
-            if not new_delivery_station_day:
+            if (
+                not apply_to_future
+                or instance.subscription_id is None
+                or not new_delivery_station_day
+            ):
+                self._notify_subscription_changed_for(instance)
                 recompute_shares(affected_share_ids)
                 return
 
@@ -723,6 +729,9 @@ class ShareDeliveryViewSet(
                 or new_delivery_station_day,
             )
 
+            # Only now: a move to another weekday can take a later delivery
+            # into another billing period.
+            self._notify_subscription_changed_for(instance)
             recompute_shares(affected_share_ids)
 
 
@@ -817,6 +826,7 @@ class ShareDeliveryOverviewViewSet(
             )
             serializer.validated_data["share"] = effective_share
         with transaction.atomic():
+            lock_before_delivery_change([instance.subscription_id])
             self._assert_delivery_move_fits(
                 instance, target_delivery_station_day, effective_share
             )

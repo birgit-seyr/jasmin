@@ -18,6 +18,9 @@ charge and committed, the export's file leaves it out, and it stays gone.
 
 These tests prove it with real threads (a mocked query wouldn't reproduce the
 interleaving), mirroring the invoice/member numbering concurrency tests.
+The last class holds two re-plans of one subscription to the same rule: the
+second waits for the first and plans what it saved.
+
 ``@pytest.mark.django_db(transaction=True)`` is required: worker threads open
 their own connections and can only see COMMITTED rows, and the row locks only
 block across committed transactions.
@@ -35,9 +38,21 @@ import pytest
 from django.db import connection, connections, transaction
 from django.utils import timezone
 
-from apps.commissioning.models import ShareTypeVariation, Subscription
+from apps.commissioning.models import (
+    Share,
+    ShareDelivery,
+    ShareTypeVariation,
+    Subscription,
+)
+from apps.commissioning.services.optin_service import OptinService
+from apps.commissioning.services.subscription_deliveries import (
+    lock_before_delivery_change,
+)
 from apps.commissioning.tests.factories import (
     PaymentCycleFactory,
+    ShareDeliveryFactory,
+    ShareFactory,
+    SharesDeliveryDayFactory,
     SubscriptionFactory,
 )
 from apps.payments.constants import BillingRunStatus, ChargeStatus
@@ -208,24 +223,25 @@ def _wait_for(event, worker, timeout=30.0):
             raise AssertionError("the worker never signalled")
 
 
-def _wait_until_blocked_on_the_runs_lock(worker, timeout=30.0):
-    """Return once another session of this database waits for an advisory
-    lock: ``worker``'s run, waiting for the run being created before it."""
+def _wait_until_blocked(worker, wait_events, timeout=30.0):
+    """Return once another session of this database waits for a lock of one of
+    these kinds: ``worker``, held up by the other one."""
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         if worker.done():
             worker.result()
-            raise AssertionError("the run finished without waiting for the other")
+            raise AssertionError("the worker finished without waiting for the other")
         with connection.cursor() as cursor:
             cursor.execute(
                 "SELECT count(*) FROM pg_stat_activity "
                 "WHERE datname = current_database() AND pid <> pg_backend_pid() "
-                "AND wait_event_type = 'Lock' AND wait_event = 'advisory'"
+                "AND wait_event_type = 'Lock' AND wait_event = ANY(%s)",
+                [wait_events],
             )
             if cursor.fetchone()[0]:
                 return
         time.sleep(0.05)
-    raise AssertionError("no run waited for the runs' advisory lock")
+    raise AssertionError(f"nobody waited for a lock of {wait_events}")
 
 
 def _with_sepa_creditor(tenant):
@@ -502,7 +518,7 @@ class TestRunsTakeTurns:
                     datetime.date(2026, 2, 28),
                     timezone.localdate() + datetime.timedelta(days=30),
                 )
-                _wait_until_blocked_on_the_runs_lock(second)
+                _wait_until_blocked(second, ["advisory"])
             finally:
                 release.set()
             first.result()
@@ -635,3 +651,162 @@ class TestDeleteWhileAReplanHoldsACharge:
         charge.refresh_from_db()
         assert charge.status == ChargeStatus.PLANNED
         assert charge.billing_run_id is None
+
+
+# What a session waiting for a row another transaction holds waits for.
+_ROW_LOCK = ["transactionid", "tuple"]
+
+
+def _in_transaction(schema_name, change, changed, release, finish):
+    """Worker: a transaction that makes ``change()`` and, once ``release`` is
+    set, ``finish()`` before it commits."""
+    from django_tenants.utils import schema_context
+
+    connection.close()
+    try:
+        with schema_context(schema_name), transaction.atomic():
+            change()
+            changed.set()
+            assert release.wait(timeout=30)
+            finish()
+    finally:
+        for conn in connections.all():
+            conn.close()
+
+
+def _in_schema(schema_name, call):
+    """Worker: the result of ``call()``, on a connection of its own."""
+    from django_tenants.utils import schema_context
+
+    connection.close()
+    try:
+        with schema_context(schema_name):
+            return call()
+    finally:
+        for conn in connections.all():
+            conn.close()
+
+
+def _while_uncommitted(change, call, *, finish=lambda: None):
+    """The result of ``call()`` started while ``change()`` is made but not
+    committed, which it has to wait for. ``finish()`` ends that transaction."""
+    changed, release = threading.Event(), threading.Event()
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        first = pool.submit(
+            _in_transaction, connection.schema_name, change, changed, release, finish
+        )
+        try:
+            _wait_for(changed, first)
+            second = pool.submit(_in_schema, connection.schema_name, call)
+            _wait_until_blocked(second, _ROW_LOCK)
+        finally:
+            release.set()
+        first.result()
+        return second.result()
+
+
+@pytest.mark.django_db(transaction=True)
+class TestReplansTakeTurns:
+    """A re-plan that meets another change of the subscription waits for it and
+    plans what it saved, never what it read before."""
+
+    @pytest.fixture()
+    def deliveries(self, tenant, subscription):
+        """Two boxes at 10.00 in the period from 2026-01-05."""
+        ChargeSchedule.objects.all().delete()
+        BillingRun.objects.all().delete()
+        Subscription.objects.filter(pk=subscription.pk).update(admin_confirmed=True)
+        # Removed again below: an open delivery day stays committed and overlaps
+        # the next one of its weekday.
+        day = SharesDeliveryDayFactory(day_number=6)
+        deliveries = [
+            ShareDeliveryFactory(
+                share=ShareFactory(
+                    year=2026,
+                    delivery_week=week,
+                    delivery_day=day,
+                    share_type_variation=subscription.share_type_variation,
+                ),
+                delivery_station_day=None,
+                subscription=subscription,
+            )
+            for week in (2, 3)
+        ]
+        yield deliveries
+        ChargeSchedule.objects.all().delete()
+        ShareDelivery.objects.filter(subscription=subscription).delete()
+        Share.objects.filter(delivery_day=day).delete()
+        day.delete()
+        Subscription.objects.filter(pk=subscription.pk).delete()
+
+    @staticmethod
+    def _first_amount(subscription):
+        return ChargeSchedule.objects.get(
+            subscription=subscription, period_start=datetime.date(2026, 1, 5)
+        ).expected_amount
+
+    def test_regenerate_all_keeps_a_joker_saved_meanwhile(
+        self, subscription, deliveries
+    ):
+        ChargeScheduleService.regenerate_for_subscription(subscription)
+        assert self._first_amount(subscription) == Decimal("20.00")
+
+        def take_joker():
+            lock_before_delivery_change([subscription.pk])
+            ShareDelivery.objects.filter(pk=deliveries[1].pk).update(joker_taken=True)
+            ChargeScheduleService.regenerate_for_subscription(subscription)
+
+        planned = _while_uncommitted(take_joker, ChargeScheduleService.regenerate_all)
+
+        assert planned[subscription.pk] == 12
+        assert self._first_amount(subscription) == Decimal("10.00")
+
+    def test_two_first_plans_of_a_subscription_leave_one_ledger(
+        self, subscription, deliveries
+    ):
+        def plan():
+            return ChargeScheduleService.regenerate_for_subscription(subscription)
+
+        assert _while_uncommitted(plan, plan) == 12
+        assert ChargeSchedule.objects.filter(subscription=subscription).count() == 12
+
+    def test_regenerate_all_skips_a_subscription_put_on_the_waiting_list_meanwhile(
+        self, subscription, deliveries
+    ):
+        def put_on_waiting_list():
+            Subscription.objects.filter(pk=subscription.pk).update(on_waiting_list=True)
+
+        planned = _while_uncommitted(
+            put_on_waiting_list, ChargeScheduleService.regenerate_all
+        )
+
+        assert subscription.pk not in planned
+        assert not ChargeSchedule.objects.filter(subscription=subscription).exists()
+
+    def test_an_opt_in_and_a_cancellation_do_not_block_each_other(
+        self, subscription, deliveries, member
+    ):
+        """The cancellation holds the subscription first and writes the delivery
+        second, so the opt-in must not hold the delivery while it waits."""
+        delivery = ShareDeliveryFactory(
+            share=ShareFactory(
+                year=2026,
+                delivery_week=20,
+                delivery_day=deliveries[0].share.delivery_day,
+                share_type_variation=subscription.share_type_variation,
+            ),
+            delivery_station_day=None,
+            subscription=subscription,
+        )
+        delivery.share.share_type_variation.requires_optin = True
+
+        _while_uncommitted(
+            lambda: Subscription.objects.select_for_update().get(pk=subscription.pk),
+            lambda: OptinService.toggle(delivery, opt_in=True, actor=member.user),
+            finish=lambda: ShareDelivery.objects.filter(pk=delivery.pk).update(
+                joker_taken=True
+            ),
+        )
+
+        delivery.refresh_from_db()
+        assert (delivery.is_opted_in, delivery.joker_taken) == (True, True)

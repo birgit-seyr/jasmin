@@ -37,6 +37,8 @@ from apps.commissioning.errors import (
 from apps.commissioning.utils.iso_week_utils import share_delivery_date
 from apps.shared.subscription_hooks import notify_subscription_changed
 
+from .subscription_deliveries import lock_before_delivery_change
+
 if TYPE_CHECKING:
     from apps.accounts.models import JasminUser
     from apps.commissioning.models import Member, ShareDelivery
@@ -120,6 +122,7 @@ class OptinService:
                 "has passed."
             )
 
+        lock_before_delivery_change([share_delivery.subscription_id])
         share_delivery.is_opted_in = bool(opt_in)
         share_delivery.optin_decided_at = timezone.now()
         share_delivery.optin_decided_by = actor

@@ -32,6 +32,7 @@ from isoweek import Week
 from ..models import DeliveryExceptionPeriod, Share, ShareDelivery, Subscription
 from ..utils.iso_week_utils import previous_monday
 from .recompute import recompute_shares
+from .subscription_deliveries import lock_before_delivery_change
 
 # An ISO ``(year, week)`` tuple.
 YearWeek = tuple[int, int]
@@ -261,6 +262,7 @@ def resync_delivery_exception(
             "default_delivery_station_day__delivery_day",
         )
     )
+    lock_before_delivery_change(subscriptions.values_list("pk", flat=True))
 
     # Do all the ShareDelivery mutations first, accumulating the affected shares
     # and which subscriptions were touched.

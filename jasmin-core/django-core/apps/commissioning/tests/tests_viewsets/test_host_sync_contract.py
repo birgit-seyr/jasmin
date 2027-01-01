@@ -28,6 +28,7 @@ from apps.commissioning.models import (
     DeliveryStationDay,
     ExternalCodeMapping,
     ExternalShareDemand,
+    ShareContent,
     ShareImportBatch,
     SharesDeliveryDay,
     ShareType,
@@ -39,7 +40,10 @@ from apps.commissioning.models.choices import (
     ShareTypeVariationSizeOptions,
 )
 from apps.commissioning.services import ShareImportService
-from apps.commissioning.tests.factories import JasminUserFactory
+from apps.commissioning.tests.factories import (
+    DefaultShareContentFactory,
+    JasminUserFactory,
+)
 from apps.commissioning.viewsets.choices_models_viewsets import SharesDeliveryDayViewSet
 from apps.commissioning.viewsets.delivery_viewsets import (
     DeliveryStationDayViewSet,
@@ -715,6 +719,30 @@ class TestTheHostsSync:
         assert (
             DeliveryStationDay.objects.get(pk=synced["station_day"]).valid_until is None
         )
+
+    def test_a_station_that_is_back_gets_the_plan_from_this_week_on(self, sync, synced):
+        """Reactivating it plans the week its day still ran in, reopening the
+        day the weeks after."""
+        size = ShareTypeVariation.objects.get(pk=synced["variation"])
+        for week in (9, 10, 12):
+            DefaultShareContentFactory(delivery_week=week, share_type_variation=size)
+        sync.update(DeliveryStationViewSet, synced["station"], {"is_active": False})
+        sync.update(
+            DeliveryStationDayViewSet,
+            synced["station_day"],
+            {"valid_until": NEXT_MONDAY - datetime.timedelta(days=1)},
+        )
+
+        sync.update(DeliveryStationViewSet, synced["station"], {"is_active": True})
+        sync.update(
+            DeliveryStationDayViewSet, synced["station_day"], STATION_DAY_FIELDS
+        )
+
+        assert sorted(
+            ShareContent.objects.filter(
+                delivery_station_id=synced["station"]
+            ).values_list("share__delivery_week", flat=True)
+        ) == [10, 12]
 
     def test_it_creates_a_station_day_that_ends_with_its_delivery_day(
         self, sync, synced

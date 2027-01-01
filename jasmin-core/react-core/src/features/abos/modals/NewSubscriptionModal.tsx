@@ -387,13 +387,13 @@ const NewSubscriptionModal: FC<NewSubscriptionModalProps> = ({
     });
   }, [referencePrice, form]);
 
-  // With exactly one allowed payment cycle there is nothing to choose — seed
-  // it so the fixed (disabled) field below still carries a value into submit.
+  // The only allowed payment cycle is no choice: its field is disabled, so seed
+  // it, for every picked variation anew, as leaving the form empties it.
   useEffect(() => {
     if (paymentCycles.length === 1 && paymentCycles[0]) {
       form.setFieldsValue({ payment_cycle: paymentCycles[0].value });
     }
-  }, [paymentCycles, form]);
+  }, [paymentCycles, selectedVariation, form]);
 
   // ``valid_until`` is read-only + auto-filled when the tenant config fully
   // determines it (trial duration, season end, or one-year term). Otherwise

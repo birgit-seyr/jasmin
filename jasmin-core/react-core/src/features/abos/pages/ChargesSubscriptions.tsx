@@ -200,14 +200,15 @@ export default function ChargesSubscriptions() {
           rows: created,
         }),
       );
-      void queryClient.invalidateQueries({
-        queryKey: getPaymentsChargeSchedulesListQueryKey(params),
-      });
-      void refetch();
     } catch (error) {
       notify.error(getErrorMessage(error, t("abos.charges_regenerate_error")));
     } finally {
       setRegenerating(false);
+      // After an error too: the subscriptions before it are re-planned.
+      void queryClient.invalidateQueries({
+        queryKey: getPaymentsChargeSchedulesListQueryKey(params),
+      });
+      void refetch();
     }
   }, [t, queryClient, params, refetch]);
 

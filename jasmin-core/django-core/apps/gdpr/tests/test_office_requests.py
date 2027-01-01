@@ -19,10 +19,12 @@ waits in the pending inbox instead.
 
 from __future__ import annotations
 
+import datetime
 from unittest import mock
 
 import pytest
 from django.urls import reverse
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.accounts.models import JasminUser
@@ -296,6 +298,30 @@ class TestLoginAboveTheCaller:
         own_request.refresh_from_db()
         assert own_request.state == DeletionRequestState.PENDING_ADMIN
         assert own_request.requested_at == requested_at
+
+    def test_a_request_the_office_files_keeps_the_date_of_the_persons_own(self, tenant):
+        _, caller = _admin_client(roles=("office",))
+        member = self._member_with_login(["member"])
+        own_request = GDPRService.confirm_deletion_token(
+            str(GDPRService.request_deletion(member.user).token)
+        )
+        asked_at = timezone.now() - datetime.timedelta(days=20)
+        DeletionRequest.objects.filter(pk=own_request.pk).update(requested_at=asked_at)
+
+        filed = GDPRService.file_deletion_for_subject(
+            ErasureSubject.of_member(member), admin_user=caller, channel="letter"
+        )
+
+        own_request.refresh_from_db()
+        filed.refresh_from_db()
+        assert own_request.state == DeletionRequestState.CANCELLED
+        assert filed.state == DeletionRequestState.PENDING_ADMIN
+        assert filed.requested_at == asked_at
+        # The person sees the request that counts, not the one it replaced.
+        client = APIClient()
+        client.force_authenticate(user=member.user)
+        status = client.get(reverse("gdpr-my-deletion-status")).json()
+        assert status["state"] == "pending_admin"
 
     def test_an_own_request_never_confirmed_gives_way_to_the_letter(self, tenant):
         """The inbox doesn't show it, so the letter has to be recorded."""

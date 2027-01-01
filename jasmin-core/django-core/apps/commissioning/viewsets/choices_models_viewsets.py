@@ -19,6 +19,7 @@ from apps.authz.permissions import (
     RolePermissionsMixin,
 )
 from apps.shared.iso_week_filters import iso_week_bound
+from core.errors import ConflictError
 from core.serializers import ErrorResponseSerializer
 
 from ..errors import (
@@ -26,10 +27,12 @@ from ..errors import (
     DeliveryDayValidFromMoveIntoPast,
     InvalidQueryParam,
     OrdersDeliveryDayInUse,
+    PaymentCycleChoiceLocked,
     SharesDeliveryDayInUse,
     SharesDeliveryDayReferenced,
     SharesDeliveryDayShorteningStrandsChildren,
     SharesDeliveryDayStartMoveStrandsChildren,
+    SharesDeliveryDayWeekdayLocked,
 )
 from ..models import (
     DeliveryStationDay,
@@ -259,6 +262,7 @@ class SharesDeliveryDayViewSet(
         # model's clean(), because handle_succession closes the predecessor via
         # save()/clean() during create — guarding clean() would break that.)
         instance = serializer.instance
+        self._refuse_weekday_change_in_use(instance, serializer.validated_data)
         new_valid_until = serializer.validated_data.get(
             "valid_until", instance.valid_until
         )
@@ -334,6 +338,20 @@ class SharesDeliveryDayViewSet(
         with transaction.atomic():
             serializer.save()
             SharesDeliveryDayService.follow_changed_work_days(instance, old_work_days)
+
+    def _refuse_weekday_change_in_use(
+        self, instance: SharesDeliveryDay, validated_data: dict
+    ) -> None:
+        new_day_number = validated_data.get("day_number", instance.day_number)
+        if new_day_number == instance.day_number:
+            return
+        try:
+            self.refuse_if_not_deletable(instance)
+        except ConflictError as in_use:
+            raise SharesDeliveryDayWeekdayLocked(
+                "The weekday of a delivery day in use cannot be changed.",
+                field="day_number",
+            ) from in_use
 
     def refuse_if_not_deletable(self, instance: SharesDeliveryDay) -> None:
         # Share.delivery_day CASCADEs — deleting a used delivery day would wipe
@@ -427,3 +445,13 @@ class PaymentCycleViewSet(RolePermissionsMixin, viewsets.ModelViewSet):
             queryset = queryset.filter(is_active=is_active)
 
         return queryset
+
+    def perform_update(self, serializer):
+        instance = serializer.instance
+        new_choice = serializer.validated_data.get("choice", instance.choice)
+        if new_choice != instance.choice and instance.subscription_set.exists():
+            raise PaymentCycleChoiceLocked(
+                "The interval of a payment cycle in use cannot be changed.",
+                field="choice",
+            )
+        serializer.save()

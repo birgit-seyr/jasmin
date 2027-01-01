@@ -186,3 +186,17 @@ class SharesDeliveryDayReferenced(ConflictError):
     (``can_be_deleted`` reports the same)."""
 
     code = "shares_delivery_day.referenced"
+
+
+class SharesDeliveryDayWeekdayLocked(ConflictError):
+    """A delivery day can't move to another weekday while it is in use: its
+    shares, deliveries and charges are planned for the old one."""
+
+    code = "shares_delivery_day.weekday_locked"
+
+
+class PaymentCycleChoiceLocked(ConflictError):
+    """A payment cycle's interval can't change while subscriptions are billed
+    by it: their charges are planned for the old one."""
+
+    code = "payment_cycle.choice_locked"

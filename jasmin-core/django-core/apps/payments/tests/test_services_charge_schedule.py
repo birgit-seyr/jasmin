@@ -388,9 +388,10 @@ class TestSmoothedStrategy:
             c.save(allow_immutable_change=True)
 
         # Two deliveries drop out → new term total = 10 × 10 = 100€.
-        ChargeScheduleService.regenerate_for_subscription(
-            subscription, deliveries=deliveries[:10]
-        )
+        ShareDelivery.objects.filter(
+            pk__in=[delivery.pk for delivery in deliveries[10:]]
+        ).delete()
+        ChargeScheduleService.regenerate_for_subscription(subscription)
 
         all_charges = ChargeSchedule.objects.filter(subscription=subscription)
         # The invariant SMOOTHED exists to hold: total billed == term total.
@@ -430,14 +431,15 @@ class TestSmoothedStrategy:
             c.save(allow_immutable_change=True)
 
         # Collapse to a single delivery → new term total = 10€ < 20€ locked.
+        ShareDelivery.objects.filter(
+            pk__in=[delivery.pk for delivery in deliveries[1:]]
+        ).delete()
         # The apps.payments logger sets propagate=False, so caplog's root handler
         # never sees it — attach caplog's handler to the logger directly.
         payments_logger = logging.getLogger("apps.payments.services")
         payments_logger.addHandler(caplog.handler)
         try:
-            ChargeScheduleService.regenerate_for_subscription(
-                subscription, deliveries=deliveries[:1]
-            )
+            ChargeScheduleService.regenerate_for_subscription(subscription)
         finally:
             payments_logger.removeHandler(caplog.handler)
 

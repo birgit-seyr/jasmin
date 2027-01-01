@@ -60,11 +60,6 @@ ACCOUNTS_SPECS: dict[str, EmailTemplateSpec] = {
         variables=[
             TENANT_NAME,
             EmailVariable(
-                name="first_name",
-                label="Vorname",
-                description="Vorname aus dem Registrierungsformular (kann leer sein).",
-            ),
-            EmailVariable(
                 name="code",
                 label="Bestätigungscode",
                 description="Der sechsstellige Code, den die Person eingeben muss.",
@@ -72,7 +67,6 @@ ACCOUNTS_SPECS: dict[str, EmailTemplateSpec] = {
         ],
         sample={
             "tenant_name": "Beispiel-Solawi",
-            "first_name": "Lukas",
             "code": "428913",
         },
     ),

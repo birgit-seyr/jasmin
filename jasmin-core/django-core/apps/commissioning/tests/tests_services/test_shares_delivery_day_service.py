@@ -161,13 +161,13 @@ class TestUpdateDeliveryStationDays:
             row.refresh_from_db()
             expected = copies[0].id if week in moved_weeks else dsd.id
             assert row.delivery_station_day_id == expected, week
-        moved_share = ShareFactory(
+        (moved_row,) = ExternalDemandBackend().aggregated_rows(
             year=2026,
             delivery_week=28,
-            delivery_day=new_day,
-            share_type_variation=variation,
+            delivery_day_id=new_day.pk,
+            variation_ids=[variation.pk],
         )
-        assert ExternalDemandBackend().quantity_for_share(moved_share) == 5
+        assert moved_row["count"] == 5
 
     def test_empty_when_no_station_days(self, tenant):
         old_day = SharesDeliveryDayFactory(

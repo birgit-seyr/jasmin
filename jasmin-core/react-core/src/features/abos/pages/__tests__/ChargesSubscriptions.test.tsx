@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -32,7 +32,7 @@ vi.mock("@shared/selectors", () => ({
   YearSelector: () => null,
 }));
 
-const charges = vi.hoisted(() => ({ rows: [] as unknown[] }));
+const charges = vi.hoisted(() => ({ rows: [] as unknown[], refetch: vi.fn() }));
 vi.mock(
   "@shared/api/generated/payments-—-charge-schedule/payments-—-charge-schedule",
   () => ({
@@ -41,7 +41,7 @@ vi.mock(
     usePaymentsChargeSchedulesList: () => ({
       data: charges.rows,
       isFetching: false,
-      refetch: vi.fn(),
+      refetch: charges.refetch,
     }),
   }),
 );
@@ -161,6 +161,19 @@ describe("ChargesSubscriptions", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "common.yes" }));
     expect(paymentsChargeSchedulesRegenerateCreate).toHaveBeenCalledTimes(1);
+  });
+
+  it("loads the charges again after a run that stopped with an error", async () => {
+    vi.mocked(paymentsChargeSchedulesRegenerateCreate).mockRejectedValue(
+      new Error("stopped"),
+    );
+    charges.refetch.mockClear();
+    renderPage();
+
+    await userEvent.click(screen.getByRole("button", { name: "abos.charges_regenerate" }));
+    await userEvent.click(screen.getByRole("button", { name: "common.yes" }));
+
+    await waitFor(() => expect(charges.refetch).toHaveBeenCalledOnce());
   });
 });
 

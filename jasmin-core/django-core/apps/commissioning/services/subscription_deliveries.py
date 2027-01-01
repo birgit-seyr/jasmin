@@ -1,4 +1,5 @@
-"""Shared tail of the subscription-cancellation paths.
+"""What the writers of a subscription's deliveries share: the lock they take
+first, and the tail of the subscription-cancellation paths.
 
 Both ``SubscriptionService.cancel_subscription`` (the Sunday-aligned office
 cancel) and the member-exit ``_force_end_subscription`` end a subscription by
@@ -13,7 +14,29 @@ diverging the two paths. Per-path concerns (date-validation guards,
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from typing import Any
+
+
+def lock_before_delivery_change(subscription_ids: Iterable[str | None]) -> None:
+    """Lock the subscriptions, in pk order, before a delivery of theirs changes.
+
+    The re-plan of the charges after the change locks the subscription too, and
+    a cancellation, a member exit and a member's own joker hold it before they
+    touch a delivery. A writer that changed the delivery first would wait for
+    them while they wait for it.
+
+    ``no_key``, as the foreign key of a delivery or charge inserted meanwhile
+    needs only the subscription's key.
+    """
+    from ..models import Subscription
+
+    list(
+        Subscription.objects.select_for_update(no_key=True)
+        .filter(pk__in=subscription_ids)
+        .order_by("pk")
+        .values_list("pk", flat=True)
+    )
 
 
 def truncate_future_deliveries(subscription, *, cutoff_date) -> None:

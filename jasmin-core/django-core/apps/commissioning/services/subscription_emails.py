@@ -13,6 +13,7 @@ from apps.shared.display_formats import DisplayFormats
 from apps.shared.tenant_urls import tenant_name
 
 from ..models import Subscription
+from .member_cancellation import lock_subscriptions
 from .member_email import schedule_member_email
 from .subscription_service import SubscriptionService
 
@@ -71,8 +72,10 @@ def cancel_and_notify(
     itself, with one email to the member that also names the additional
     shares ending with it. A member's exit calls ``cancel_subscription``
     directly: the exit has an email of its own."""
-    # Locked before the check, so of two cancels at once only one emails.
-    subscription.refresh_from_db(from_queryset=Subscription.objects.select_for_update())
+    # Locked before the check, so of two cancels at once only one emails; all of
+    # the member's, as the additional shares can end with this one.
+    lock_subscriptions(subscription.member_id)
+    subscription.refresh_from_db()
     if subscription.cancelled_at is not None:
         return subscription
     running_additional_ids = list(

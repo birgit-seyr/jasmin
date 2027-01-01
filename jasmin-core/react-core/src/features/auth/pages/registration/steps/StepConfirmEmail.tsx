@@ -59,7 +59,6 @@ export default function StepConfirmEmail({ data, update, next, back }: StepProps
       {
         data: {
           email,
-          first_name: data.first_name ?? "",
           frc_captcha_solution: captchaSolution,
         },
       },

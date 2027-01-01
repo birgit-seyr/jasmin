@@ -138,28 +138,33 @@ def gdpr_request_deletion_view(request: Request) -> Response:
     Creates a pending ``DeletionRequest`` and emails the user a 24h
     confirmation link. NEVER anonymizes immediately — that only
     happens after the user clicks the link and the office approves.
+    A request the user has already confirmed stays as it is, and no
+    email is sent.
     """
     user = auth_user(request)
     deletion_request = GDPRService.request_deletion(
         user, requested_ip=client_ip(request)
     )
-    send_deletion_confirmation_email(user, deletion_request)
-
-    logger.info(
-        "gdpr.deletion_request_created user=%s request_id=%s "
-        "requires_admin=%s tenant=%s ip=%s",
-        user.email,
-        deletion_request.pk,
-        deletion_request.requires_admin_approval,
-        connection.schema_name,
-        client_ip(request),
-    )
+    if deletion_request.state == DeletionRequestState.PENDING_EMAIL:
+        send_deletion_confirmation_email(user, deletion_request)
+        logger.info(
+            "gdpr.deletion_request_created user=%s request_id=%s "
+            "requires_admin=%s tenant=%s ip=%s",
+            user.email,
+            deletion_request.pk,
+            deletion_request.requires_admin_approval,
+            connection.schema_name,
+            client_ip(request),
+        )
+        message = (
+            "We have sent a confirmation link to your email. "
+            "Please open it within 24 hours to confirm the deletion."
+        )
+    else:
+        message = "Your request is already confirmed and waits for the office."
     return Response(
         {
-            "message": (
-                "We have sent a confirmation link to your email. "
-                "Please open it within 24 hours to confirm the deletion."
-            ),
+            "message": message,
             "request_id": str(deletion_request.pk),
             "requires_admin_approval": deletion_request.requires_admin_approval,
         },
@@ -477,8 +482,11 @@ def gdpr_my_deletion_status_view(request: Request) -> Response:
     "your last request was rejected: <reason>" right above the
     Request Deletion button. Returns null fields when no request
     has ever been lodged."""
+    # A superseded request can carry the same date as the one that replaced it.
     latest = (
-        DeletionRequest.objects.filter(user=auth_user(request))
+        DeletionRequest.objects.filter(
+            user=auth_user(request), superseded_at__isnull=True
+        )
         .order_by("-requested_at")
         .first()
     )

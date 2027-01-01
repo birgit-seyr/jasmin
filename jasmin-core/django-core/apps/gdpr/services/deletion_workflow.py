@@ -55,14 +55,17 @@ class DeletionWorkflowMixin:
         request. The request ALWAYS lodges — open retention
         obligations never block this step (see Note below).
 
-        Supersedes any earlier still-open request for the same user
-        (state flipped to ``CANCELLED``) so a fresh token always wins.
-        The caller is responsible for dispatching the confirmation
-        email — kept as a separate step so test code can call
-        ``request_deletion`` without a working SMTP config.
+        A request that already waits for the office is returned as it is:
+        the answer is due by its date, and a new one would leave the office's
+        list until its email is confirmed. Any other still-open request of the
+        user is superseded (state flipped to ``CANCELLED``) so a fresh token
+        always wins. The caller is responsible for dispatching the
+        confirmation email of a ``PENDING_EMAIL`` request — kept as a separate
+        step so test code can call ``request_deletion`` without a working SMTP
+        config.
 
-        Returns the newly-created request. The token lives on
-        ``request.token`` and is what goes into the email link.
+        The token lives on ``request.token`` and is what goes into the email
+        link.
 
         Note: retention obligations are NOT checked here — the request
         always lodges. The check runs at admin-approve time
@@ -73,17 +76,30 @@ class DeletionWorkflowMixin:
         actionable. Matches GDPR Art. 17(3): the right isn't suspended
         by retention, only its execution is deferred.
         """
+        # Locked, so that a confirmation under way is either seen here as
+        # waiting for the office or finds its request superseded.
+        open_requests = list(
+            DeletionRequest.objects.select_for_update()
+            .filter(
+                user=user,
+                state__in=(
+                    DeletionRequestState.PENDING_EMAIL,
+                    DeletionRequestState.PENDING_ADMIN,
+                    DeletionRequestState.APPROVED,
+                ),
+            )
+            .order_by("requested_at")
+        )
+        for open_request in open_requests:
+            if open_request.state == DeletionRequestState.PENDING_ADMIN:
+                return open_request
+
         # Cancel any previously-open request for this user so the
         # database has exactly one "live" request per subject. The
         # superseded rows stay until their retention is over (audit
         # trail of "user asked twice").
         DeletionRequest.objects.filter(
-            user=user,
-            state__in=(
-                DeletionRequestState.PENDING_EMAIL,
-                DeletionRequestState.PENDING_ADMIN,
-                DeletionRequestState.APPROVED,
-            ),
+            pk__in=[open_request.pk for open_request in open_requests]
         ).update(
             state=DeletionRequestState.CANCELLED,
             superseded_at=timezone.now(),
@@ -124,7 +140,8 @@ class DeletionWorkflowMixin:
         Skips the email confirmation (the office received the request
         directly) and lands in ``PENDING_ADMIN``, ready for
         :meth:`admin_approve_deletion`. Supersedes the subject's open requests
-        like :meth:`request_deletion` does.
+        and keeps the date of the earliest one that already waited for the
+        office, as the answer is due by that.
         """
         open_states = (
             DeletionRequestState.PENDING_EMAIL,
@@ -139,7 +156,13 @@ class DeletionWorkflowMixin:
         if subject.reseller is not None:
             same_subject |= DeletionRequest.objects.filter(reseller=subject.reseller)
         open_requests = same_subject.filter(state__in=open_states)
-        if open_requests.filter(state=DeletionRequestState.PENDING_ADMIN).exists():
+        waiting_since = (
+            open_requests.filter(state=DeletionRequestState.PENDING_ADMIN)
+            .order_by("requested_at")
+            .values_list("requested_at", flat=True)
+            .first()
+        )
+        if waiting_since is not None:
             # Whoever can't decide it leaves the person's own request, whose
             # date the answer is due by, in the list. One whose email was never
             # confirmed isn't in the list, so it doesn't stand for this one.
@@ -159,6 +182,10 @@ class DeletionWorkflowMixin:
             state=DeletionRequestState.PENDING_ADMIN,
             requested_ip=requested_ip,
         )
+        if waiting_since is not None:
+            # Not in create(): auto_now_add would overwrite it.
+            deletion_request.requested_at = waiting_since
+            deletion_request.save(update_fields=["requested_at"])
         logger.info(
             "gdpr.deletion_filed_by_office request_id=%s channel=%s actor=%s",
             deletion_request.pk,

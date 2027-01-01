@@ -469,6 +469,7 @@ export default function ShareDeliveries() {
       <MemberSelector
         selectedMember={selectedMember}
         setSelectedMember={setSelectedMember}
+        include_null_option
       />
       <DeliveryStationSelector
         selectedDeliveryStation={selectedDeliveryStation}

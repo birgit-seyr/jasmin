@@ -117,6 +117,41 @@ class TestRequestDeletion:
         # The live successor is not marked superseded.
         assert second.superseded_at is None
 
+    def test_a_request_waiting_for_the_office_is_kept(self, tenant):
+        user = JasminUserFactory(roles=["member"])
+        confirmed = GDPRService.confirm_deletion_token(
+            str(GDPRService.request_deletion(user).token)
+        )
+
+        again = GDPRService.request_deletion(user)
+
+        assert again.pk == confirmed.pk
+        assert again.state == DeletionRequestState.PENDING_ADMIN
+        assert again.requested_at == confirmed.requested_at
+        assert DeletionRequest.objects.filter(user=user).count() == 1
+
+    @pytest.mark.parametrize("confirmed,emails", [(False, 2), (True, 1)])
+    def test_only_an_unconfirmed_request_sends_another_email(
+        self, tenant, confirmed, emails
+    ):
+        user = JasminUserFactory(roles=["member"])
+        client = APIClient()
+        client.force_authenticate(user=user)
+        url = reverse("gdpr-request-deletion")
+
+        with mock.patch("apps.gdpr.views.send_deletion_confirmation_email") as send:
+            first = client.post(url)
+            if confirmed:
+                GDPRService.confirm_deletion_token(
+                    str(DeletionRequest.objects.get(user=user).token)
+                )
+            second = client.post(url)
+
+        assert (first.status_code, second.status_code) == (202, 202)
+        assert send.call_count == emails
+        same = first.json()["request_id"] == second.json()["request_id"]
+        assert same is confirmed
+
 
 # ---------------------------------------------------------------------------
 # Service layer — confirm_deletion_token

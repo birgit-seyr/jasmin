@@ -345,9 +345,6 @@ class RegisterSendCodeRequestSerializer(serializers.Serializer):
     email-ownership verification code (step "confirm email" of the wizard)."""
 
     email = serializers.EmailField()
-    first_name = serializers.CharField(
-        required=False, allow_blank=True, max_length=PERSON_NAME_MAX_LENGTH
-    )
     frc_captcha_solution = serializers.CharField(
         required=False, allow_blank=True, write_only=True
     )

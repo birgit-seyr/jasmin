@@ -18,11 +18,17 @@ import datetime
 from decimal import Decimal
 
 import pytest
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 
 from apps.commissioning.tests.factories import (
     JasminUserFactory,
     MemberFactory,
     PaymentCycleFactory,
+    ShareDeliveryFactory,
+    ShareFactory,
+    SharesDeliveryDayFactory,
+    ShareTypeVariationFactory,
     SubscriptionFactory,
 )
 from apps.payments.constants import ChargeStatus
@@ -155,40 +161,40 @@ class TestRegenerateAll:
             period_start=locked_period_start,
         ).exists()
 
-    def test_sharedelivery_query_is_batched_across_subscriptions(
+    def test_a_subscription_costs_the_same_queries_whatever_it_delivers(
         self, tenant, tenant_settings
     ):
-        """``regenerate_all`` must pre-fetch every subscription's
-        ShareDeliveries in ONE query, not one ``filter(subscription=...)``
-        per subscription. Adding subscriptions must not add ShareDelivery
-        SELECTs."""
-        from django.db import connection
-        from django.test.utils import CaptureQueriesContext
+        """The deliveries of a subscription are read in one query, their
+        delivery days with them."""
+        variation = ShareTypeVariationFactory()
+        subscription = _make_subscription(share_type_variation=variation)
+        day = SharesDeliveryDayFactory(day_number=2)
 
-        def _sharedelivery_selects(ctx) -> int:
-            return sum(
-                1
-                for q in ctx.captured_queries
-                if '"commissioning_sharedelivery"' in q["sql"].lower()
-                and q["sql"].lstrip().lower().startswith("select")
-            )
+        def deliver(weeks):
+            for week in weeks:
+                ShareDeliveryFactory(
+                    share=ShareFactory(
+                        year=2026,
+                        delivery_week=week,
+                        delivery_day=day,
+                        share_type_variation=variation,
+                    ),
+                    delivery_station_day=None,
+                    subscription=subscription,
+                )
 
-        _make_subscription()
-        with CaptureQueriesContext(connection) as ctx_small:
-            ChargeScheduleService.regenerate_all()
-        small = _sharedelivery_selects(ctx_small)
+        def replan_queries() -> int:
+            with CaptureQueriesContext(connection) as queries:
+                ChargeScheduleService.regenerate_for_subscription(subscription)
+            return len(queries)
 
-        for _ in range(4):
-            _make_subscription()
-        with CaptureQueriesContext(connection) as ctx_large:
-            ChargeScheduleService.regenerate_all()
-        large = _sharedelivery_selects(ctx_large)
+        deliver([10])
+        # The first run has no planned rows to replace yet.
+        ChargeScheduleService.regenerate_for_subscription(subscription)
+        one_delivery = replan_queries()
+        deliver([11, 12, 13, 14])
 
-        assert small <= 1, f"expected <=1 ShareDelivery SELECT, got {small}"
-        assert large <= 1, (
-            "ShareDelivery query not batched: "
-            f"1 sub -> {small} selects, 5 subs -> {large} selects"
-        )
+        assert replan_queries() == one_delivery
 
     def test_tenant_and_settings_queries_do_not_fan_out(self, tenant, tenant_settings):
         """``regenerate_all`` must resolve the tenant + its billing settings
@@ -199,9 +205,6 @@ class TestRegenerateAll:
         SELECTs. Without the hoist, ``regenerate_for_subscription`` would
         re-query both per subscription — an N+1 over those tables that this locks.
         """
-        from django.db import connection
-        from django.test.utils import CaptureQueriesContext
-
         from apps.shared.tenants.models import Tenant, TenantSettings
 
         tenant_table = Tenant._meta.db_table

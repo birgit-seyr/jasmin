@@ -652,13 +652,14 @@ def register_send_code_view(request):
         serializer.validated_data.get("frc_captcha_solution"), scope="register"
     )
     email = serializer.validated_data["email"]
-    first_name = serializer.validated_data.get("first_name") or ""
     # Anti-enumeration: identical response whether or not we send, sent by the
     # worker so the timing is identical too. Skip the send when the address
     # already has an account (an existing user shouldn't get a "verify your new
     # registration" code they never asked for).
     if not get_user_model().objects.filter(email__iexact=email).exists():
         code = email_verification_service.generate_and_store_code(email)
+        # Nothing the applicant typed goes into this mail: nobody has confirmed
+        # the address yet, so it may be a stranger's.
         send_sign_in_email(
             schema_name=tenant.schema_name,
             log_event="registration.code_email",
@@ -666,7 +667,6 @@ def register_send_code_view(request):
             to_emails=[email],
             context={
                 "tenant_name": tenant.name,
-                "first_name": first_name,
                 "code": code,
             },
             related_object_type="registration",

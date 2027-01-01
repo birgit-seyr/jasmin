@@ -323,6 +323,9 @@ class TestRegistrationEmailVerification:
         assert sched.called  # a code was actually scheduled
         # The worker's tenant has no language, so the request passes it on.
         assert sched.call_args.kwargs["language"] == (tenant.tenant_language or None)
+        # The address may be a stranger's, so nothing typed on the form goes
+        # into the mail.
+        assert set(sched.call_args.kwargs["context"]) == {"tenant_name", "code"}
 
     def test_send_code_skips_existing_user_but_returns_same_body(self, tenant):
         JasminUserFactory(email="taken@example.com")
